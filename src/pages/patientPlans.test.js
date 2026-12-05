@@ -3,6 +3,7 @@ import { ApiError } from '../api/client';
 import {
   findingCounts,
   generationErrorMessage,
+  isGenerationRateLimited,
   groupFindings,
   editableRecommendationSections,
   itemDisplay,
@@ -165,5 +166,38 @@ describe('generationErrorMessage', () => {
   it('cualquier otro error muestra su mensaje', () => {
     const err = new ApiError({ status: 404, code: 'NOT_FOUND', message: 'Paciente no encontrado' });
     expect(generationErrorMessage(err)).toBe('Paciente no encontrado');
+  });
+
+  describe('límite de generaciones (DA-53)', () => {
+    const limited = (details) => new ApiError({
+      status: 429,
+      code: 'GENERATION_RATE_LIMITED',
+      message: 'Alcanzaste el límite de generaciones de planes. Probá de nuevo más tarde.',
+      details,
+    });
+
+    it('avisa en cuántos minutos puede volver a generar, redondeando hacia arriba', () => {
+      expect(generationErrorMessage(limited({ retryAfterSeconds: 1500 }))).toBe(
+        'Alcanzaste el límite de generaciones de planes. Podés volver a generar en 25 minutos.',
+      );
+      expect(generationErrorMessage(limited({ retryAfterSeconds: 61 }))).toBe(
+        'Alcanzaste el límite de generaciones de planes. Podés volver a generar en 2 minutos.',
+      );
+      expect(generationErrorMessage(limited({ retryAfterSeconds: 30 }))).toBe(
+        'Alcanzaste el límite de generaciones de planes. Podés volver a generar en 1 minuto.',
+      );
+    });
+
+    it('sin retryAfterSeconds usa el mensaje del backend', () => {
+      expect(generationErrorMessage(limited(undefined))).toBe(
+        'Alcanzaste el límite de generaciones de planes. Probá de nuevo más tarde.',
+      );
+    });
+
+    it('solo ese código se trata como límite: el login usa TOO_MANY_REQUESTS', () => {
+      expect(isGenerationRateLimited(limited({ retryAfterSeconds: 60 }))).toBe(true);
+      expect(isGenerationRateLimited(new ApiError({ status: 429, code: 'TOO_MANY_REQUESTS', message: 'x' }))).toBe(false);
+      expect(isGenerationRateLimited(null)).toBe(false);
+    });
   });
 });
