@@ -102,7 +102,22 @@ const NOT_CREATED = 'No se creó ningún plan. Podés reintentar.';
 // Mensaje del error de generación (RNF-02). Un 503 IA_UNAVAILABLE garantiza
 // que no se guardó nada (DA-31). Un timeout del cliente no: el backend pudo
 // terminar después, así que se pide revisar el listado antes de reintentar.
+// El límite de generaciones por nutricionista (DA-53): reintentar enseguida
+// vuelve a responder 429, así que no se ofrece el botón.
+export function isGenerationRateLimited(err) {
+  return err?.code === 'GENERATION_RATE_LIMITED';
+}
+
+function rateLimitedMessage(err) {
+  const seconds = err.details?.retryAfterSeconds;
+  if (!Number.isFinite(seconds) || seconds <= 0) return err.message;
+  const minutes = Math.ceil(seconds / 60);
+  const wait = minutes === 1 ? '1 minuto' : `${minutes} minutos`;
+  return `Alcanzaste el límite de generaciones de planes. Podés volver a generar en ${wait}.`;
+}
+
 export function generationErrorMessage(err) {
+  if (isGenerationRateLimited(err)) return rateLimitedMessage(err);
   if (err.code === 'IA_UNAVAILABLE') {
     const reason = err.details?.reason;
     if (IA_TIMEOUT_REASONS.includes(reason)) return `La generación tardó demasiado. ${NOT_CREATED}`;

@@ -266,6 +266,22 @@ describe('pestaña Planes (T39)', () => {
     expect(container.textContent).toContain('Propuesta generada.');
   });
 
+  it('el límite de generaciones avisa cuándo volver y no ofrece reintentar (DA-53)', async () => {
+    generatePlan.mockRejectedValueOnce(new ApiError({
+      status: 429,
+      code: 'GENERATION_RATE_LIMITED',
+      message: 'Alcanzaste el límite de generaciones de planes. Probá de nuevo más tarde.',
+      details: { retryAfterSeconds: 600 },
+    }));
+    await click('Planes');
+    await click('Generar propuesta');
+
+    expect(container.querySelector('[role="alert"]').textContent).toBe(
+      'Alcanzaste el límite de generaciones de planes. Podés volver a generar en 10 minutos.',
+    );
+    expect([...container.querySelectorAll('button')].some((button) => button.textContent === 'Reintentar')).toBe(false);
+  });
+
   it('una generación que termina tras cambiar de paciente no aparece en la ficha nueva', async () => {
     const request = deferred();
     generatePlan.mockReturnValueOnce(request.promise);

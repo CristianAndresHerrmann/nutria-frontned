@@ -1,7 +1,7 @@
 import { useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { listPlans } from '../api/patientPlans';
-import { generationErrorMessage, planStatusLabel } from '../pages/patientPlans';
+import { generationErrorMessage, isGenerationRateLimited, planStatusLabel } from '../pages/patientPlans';
 import { formatDateTime } from '../utils/date';
 import { usePatientData } from '../hooks/usePatientData';
 import SectionCard from './SectionCard';
@@ -64,9 +64,11 @@ function PatientPlans({ patientId, generation }) {
             <p className="min-w-0 break-words text-danger" role="alert">
               {generationErrorMessage(generationError)}
             </p>
-            <Button variant="secondary" onClick={generation.generate}>
-              Reintentar
-            </Button>
+            {!isGenerationRateLimited(generationError) && (
+              <Button variant="secondary" onClick={generation.generate}>
+                Reintentar
+              </Button>
+            )}
           </div>
         )}
 
