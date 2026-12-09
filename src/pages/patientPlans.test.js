@@ -6,9 +6,12 @@ import {
   isGenerationRateLimited,
   groupFindings,
   editableRecommendationSections,
+  isBlockingFindingsError,
+  isStalePlanError,
   itemDisplay,
   optionDescription,
   planStatusLabel,
+  planStatusTone,
   planTextSections,
   recommendationSections,
   severityBadge,
@@ -17,13 +20,32 @@ import {
 // Ítems con la forma del serializer: lo que no aplica a su tipo llega en null.
 const baseItem = { foodName: null, foodCategories: [], foodGroupName: null, recipe: null, originalText: null };
 
-describe('planStatusLabel', () => {
+describe('planStatusLabel y planStatusTone', () => {
   it('traduce el estado del backend', () => {
     expect(planStatusLabel('draft')).toBe('Borrador');
+    expect(planStatusLabel('approved')).toBe('Aprobado');
   });
 
   it('deja tal cual un estado que todavía no conoce', () => {
-    expect(planStatusLabel('approved')).toBe('approved');
+    expect(planStatusLabel('archived')).toBe('archived');
+  });
+
+  it('destaca el aprobado y deja neutro el resto', () => {
+    expect(planStatusTone('approved')).toBe('mint');
+    expect(planStatusTone('draft')).toBe('neutral');
+  });
+});
+
+describe('errores de la aprobación (T63)', () => {
+  it('distingue los bloqueos de un plan desactualizado', () => {
+    const blocking = new ApiError({ status: 409, code: 'PLAN_HAS_BLOCKING_FINDINGS', message: 'Bloqueos' });
+    const approved = new ApiError({ status: 409, code: 'PLAN_APPROVED', message: 'Aprobado' });
+    const changed = new ApiError({ status: 409, code: 'PLAN_CHANGED', message: 'Cambió' });
+
+    expect(isBlockingFindingsError(blocking)).toBe(true);
+    expect(isStalePlanError(blocking)).toBe(false);
+    expect([approved, changed].every(isStalePlanError)).toBe(true);
+    expect(isBlockingFindingsError(approved)).toBe(false);
   });
 });
 

@@ -6,6 +6,12 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.0.0/) y 
 
 ### Added
 
+- **Aprobación del plan y planes nuevos a partir de un aprobado** (T63; DA-61; RF-42, RF-45, RF-48, RF-53).
+  - El editor suma "Aprobar". Con bloqueos queda deshabilitado y muestra el motivo junto al botón. Aprobar abre un diálogo (`ApprovePlanDialog`) que avisa que el plan aprobado no se puede modificar. Si al paciente le faltan datos clínicos, pide además la confirmación de RF-45 con una casilla obligatoria. Si el backend encuentra bloqueos al revalidar, el plan se vuelve a leer y se muestra el motivo.
+  - Un plan aprobado se muestra en lectura, con su fecha de aprobación y sin "Editar propuesta"; sus hallazgos son los del momento de la aprobación.
+  - "Crear plan nuevo a partir de este", solo en un aprobado (un borrador se edita), crea un borrador vinculado y lo abre. Cada plan muestra su versión y, si salió de otro, "Creado a partir de la versión N", con enlace. El aviso "Borrador generado con IA" queda solo en los borradores generados, no en los creados a partir de un aprobado.
+  - La pestaña Planes muestra la versión, el estado, el origen y la fecha de aprobación de cada plan, y marca como "Vigente" el último aprobado. Antes de la tabla, un recuadro destaca el plan vigente (versión, fecha de aprobación y "Ver plan vigente"); si ninguno está aprobado, avisa que no hay plan vigente. Deja de mostrar la fecha de última modificación.
+
 - **Aviso de propuesta sin bibliografía** (T50, DA-55, punto 5). El plan avisa "Generado sin bibliografía" cuando la búsqueda en la bibliografía falló, y que no hubo fragmentos que aplicaran cuando no encontró ninguno (`RetrievalNotice`).
   - Las citas del plan (obra, página y oraciones) no se muestran: quedan como traza en el backend. El `PUT` manda siempre `citationIds` con todas las vigentes, así editar el plan no quita ninguna.
 - **Aviso del límite de generaciones** (T73, DA-53). Si el nutricionista superó su límite de generaciones de planes, la pestaña Planes avisa en cuántos minutos puede volver a generar y no ofrece "Reintentar".

@@ -1,7 +1,7 @@
 import { useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { listPlans } from '../api/patientPlans';
-import { generationErrorMessage, isGenerationRateLimited, planStatusLabel } from '../pages/patientPlans';
+import { generationErrorMessage, isGenerationRateLimited, planStatusLabel, planStatusTone } from '../pages/patientPlans';
 import { formatDateTime } from '../utils/date';
 import { usePatientData } from '../hooks/usePatientData';
 import SectionCard from './SectionCard';
@@ -11,8 +11,36 @@ import Button from './Button';
 
 const NOTICE = 'flex min-w-0 flex-col items-start gap-3 rounded-xl px-3.5 py-2.5 text-body-sm sm:flex-row sm:items-center sm:justify-between';
 
+// El plan vigente (DA-61), antes del historial. Sin ninguno aprobado, lo dice.
+function CurrentPlan({ plan, onOpen }) {
+  if (!plan) {
+    return (
+      <p className="rounded-xl border border-line px-4 py-3 text-body-sm text-muted">
+        Sin plan vigente: todavía no hay ningún plan aprobado.
+      </p>
+    );
+  }
+  return (
+    <section
+      aria-label="Plan vigente"
+      className="flex min-w-0 flex-col items-start gap-3 rounded-xl border border-mint-100 bg-mint-50 px-4 py-3 sm:flex-row sm:items-center sm:justify-between"
+    >
+      <div className="min-w-0">
+        <p className="text-xs font-semibold tracking-wide text-mint-700 uppercase">Plan vigente</p>
+        <p className="mt-0.5 text-ink">
+          Versión {plan.version} · aprobado el {formatDateTime(plan.approvedAt)}
+        </p>
+      </div>
+      <Button onClick={() => onOpen(plan.id)}>Ver plan vigente</Button>
+    </section>
+  );
+}
+
 // Pestaña Planes de la ficha (T39): listado de planes del paciente y generación
-// de una propuesta con IA. `generation` viene de usePlanGeneration en la ficha,
+// de una propuesta con IA. Desde T63 el listado muestra la versión, el estado,
+// el plan del que salió cada uno y la fecha de aprobación; el vigente (el
+// último aprobado) va destacado antes de la tabla y lleva su marca en ella. El
+// orden de la tabla, de la versión más nueva a la más antigua, lo da el backend. `generation` viene de usePlanGeneration en la ficha,
 // así sobrevive a los cambios de pestaña (RNF-02). Tras generar no se navega
 // solo a la propuesta: se ofrece el enlace.
 function PatientPlans({ patientId, generation }) {
@@ -28,16 +56,29 @@ function PatientPlans({ patientId, generation }) {
     if (generatedPlanId || generationError) reload();
   }, [generatedPlanId, generationError, reload]);
 
+  const openPlan = (planId) => navigate(`/pacientes/${patientId}/planes/${planId}`);
+
   const columns = [
+    { key: 'version', header: 'Versión', cell: (plan) => `v${plan.version}` },
+    {
+      key: 'status',
+      header: 'Estado',
+      cell: (plan) => (
+        <span className="flex flex-wrap items-center gap-1.5">
+          <Badge tone={planStatusTone(plan.status)}>{planStatusLabel(plan.status)}</Badge>
+          {plan.current && <Badge tone="mint">Vigente</Badge>}
+        </span>
+      ),
+    },
+    { key: 'origin', header: 'Origen', cell: (plan) => (plan.previousPlan ? `De v${plan.previousPlan.version}` : 'Generado con IA') },
     { key: 'createdAt', header: 'Creado', cell: (plan) => formatDateTime(plan.createdAt) },
-    { key: 'updatedAt', header: 'Última modificación', cell: (plan) => formatDateTime(plan.updatedAt) },
-    { key: 'status', header: 'Estado', cell: (plan) => <Badge tone="neutral">{planStatusLabel(plan.status)}</Badge> },
+    { key: 'approvedAt', header: 'Aprobado', cell: (plan) => (plan.approvedAt ? formatDateTime(plan.approvedAt) : '—') },
     {
       key: 'actions',
       header: 'Acciones',
       hideHeader: true,
       cell: (plan) => (
-        <Button variant="secondary" onClick={() => navigate(`/pacientes/${patientId}/planes/${plan.id}`)}>
+        <Button variant="secondary" onClick={() => openPlan(plan.id)}>
           Ver
         </Button>
       ),
@@ -92,6 +133,8 @@ function PatientPlans({ patientId, generation }) {
         {!plans && !error && <p className="text-sm text-muted">Cargando planes...</p>}
 
         {plans?.length === 0 && <p className="text-sm text-muted">Sin planes registrados</p>}
+
+        {plans?.length > 0 && <CurrentPlan plan={plans.find((plan) => plan.current)} onOpen={openPlan} />}
 
         {plans?.length > 0 && (
           <div className="overflow-hidden rounded-xl border border-line">

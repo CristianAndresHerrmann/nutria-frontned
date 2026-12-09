@@ -30,3 +30,18 @@ export function generatePlan(patientId) {
 export function updatePlan(patientId, planId, data) {
   return apiRequest(`${plansPath(patientId)}/${planId}`, { method: 'PUT', body: data });
 }
+
+// Aprobación del borrador (T63; RF-42, RF-45, RF-46). El backend revalida con
+// las condiciones actuales del paciente: con un bloqueo responde 409
+// PLAN_HAS_BLOCKING_FINDINGS. Si el paciente no tiene datos clínicos, exige la
+// confirmación; sin ella, 400 en confirmMissingClinicalData.
+export function approvePlan(patientId, planId, { confirmMissingClinicalData } = {}) {
+  const body = confirmMissingClinicalData ? { confirmMissingClinicalData: true } : {};
+  return apiRequest(`${plansPath(patientId)}/${planId}/approve`, { method: 'POST', body });
+}
+
+// Plan nuevo a partir de otro, aprobado o borrador (T63, RF-42): el backend
+// crea un borrador con la versión siguiente, vinculado al de origen.
+export function copyPlan(patientId, planId) {
+  return apiRequest(`${plansPath(patientId)}/${planId}/copy`, { method: 'POST' });
+}

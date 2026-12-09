@@ -1,10 +1,31 @@
 // Mapeos de la API de planes (T39) a lo que muestra la pantalla. Los valores
 // de los enums son los del backend.
 
-const STATUS_LABELS = { draft: 'Borrador' };
+const STATUS_LABELS = { draft: 'Borrador', approved: 'Aprobado' };
+const STATUS_TONES = { approved: 'mint' };
 
 export function planStatusLabel(status) {
   return STATUS_LABELS[status] || status;
+}
+
+export function planStatusTone(status) {
+  return STATUS_TONES[status] || 'neutral';
+}
+
+export function isApproved(plan) {
+  return plan.status === 'approved';
+}
+
+// T63: la revalidación de la aprobación encontró bloqueos. El backend ya los
+// guardó en el borrador, así que hay que volver a leerlo para mostrarlos.
+export function isBlockingFindingsError(err) {
+  return err?.code === 'PLAN_HAS_BLOCKING_FINDINGS';
+}
+
+// Un 409 por el que el plan que se muestra quedó desactualizado: ya estaba
+// aprobado o se editó mientras se aprobaba.
+export function isStalePlanError(err) {
+  return err?.code === 'PLAN_APPROVED' || err?.code === 'PLAN_CHANGED';
 }
 
 // Texto de un ítem según su tipo y la etiqueta que lo acompaña. Un ítem no
