@@ -1,7 +1,7 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useId, useMemo, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { getPatient } from '../api/patients';
-import { getPlan, updatePlan } from '../api/patientPlans';
+import { copyPlan, getPlan, updatePlan } from '../api/patientPlans';
 import { usePatientData } from '../hooks/usePatientData';
 import { useFormErrors } from '../hooks/useFormErrors';
 import { formatDateTime } from '../utils/date';
@@ -10,12 +10,17 @@ import {
   editableRecommendationSections,
   findingCounts,
   groupFindings,
+  isApproved,
+  isBlockingFindingsError,
+  isStalePlanError,
   planStatusLabel,
+  planStatusTone,
   planTextSections,
   recommendationSections,
 } from './patientPlans';
 import { PLAN_TEXT_MAX_LENGTH, formToPayload, planToForm, sameContent, setText } from './planForm';
 import SectionCard from '../components/SectionCard';
+import ApprovePlanDialog from '../components/ApprovePlanDialog';
 import MissingClinicalDataWarning from '../components/MissingClinicalDataWarning';
 import Badge from '../components/Badge';
 import BackButton from '../components/BackButton';
@@ -36,9 +41,10 @@ function PlanDetail() {
   return <PlanDetailContent key={`${id}/${planId}`} patientId={id} planId={planId} />;
 }
 
-// Propuesta de plan (T39) y su edición (T40; RF-40, RF-46). Abrirla revalida el
-// borrador en el backend, así que muestra los hallazgos con las condiciones
-// actuales del paciente.
+// Propuesta de plan (T39), su edición (T40; RF-40, RF-46) y su aprobación (T63).
+// Abrir un borrador lo revalida en el backend, así que muestra los hallazgos
+// con las condiciones actuales del paciente. Un plan aprobado se muestra en
+// lectura, con los hallazgos del momento de la aprobación (RF-42).
 function PlanDetailContent({ patientId, planId }) {
   const navigate = useNavigate();
   const loadPlan = useCallback((id) => getPlan(id, planId), [planId]);
@@ -72,18 +78,33 @@ function PlanDetailContent({ patientId, planId }) {
     );
   }
 
-  return <PlanScreen initialPlan={plan} patient={patient} patientId={patientId} onBack={goBack} />;
+  return (
+    <PlanScreen
+      initialPlan={plan}
+      patient={patient}
+      patientId={patientId}
+      onBack={goBack}
+      onOpenPlan={(id) => navigate(`/pacientes/${patientId}/planes/${id}`)}
+    />
+  );
 }
 
 // La propuesta se abre en lectura: es un borrador a revisar (RNF-10), y se
 // edita a pedido con "Editar propuesta". `plan` es la última versión guardada
 // (con sus hallazgos) y `form`, el borrador en edición o null mientras se lee.
-function PlanScreen({ initialPlan, patient, patientId, onBack }) {
+// Aprobar y crear un plan nuevo a partir de este se ofrecen solo en lectura:
+// con cambios sin guardar, los hallazgos no corresponden a lo que se ve.
+function PlanScreen({ initialPlan, patient, patientId, onBack, onOpenPlan }) {
   const [plan, setPlan] = useState(initialPlan);
   const [form, setForm] = useState(null);
   const [notice, setNotice] = useState('');
+  const [actionError, setActionError] = useState('');
+  const [approving, setApproving] = useState(false);
+  const [copying, setCopying] = useState(false);
+  const blockedReasonId = useId();
   const saved = useMemo(() => planToForm(plan), [plan]);
 
+  const approved = isApproved(plan);
   const editing = form !== null;
   const hasChanges = editing && !sameContent(form, saved);
 
@@ -106,6 +127,7 @@ function PlanScreen({ initialPlan, patient, patientId, onBack }) {
   function startEditing() {
     setForm(saved);
     setNotice('');
+    setActionError('');
   }
 
   function cancelEditing() {
@@ -119,8 +141,51 @@ function PlanScreen({ initialPlan, patient, patientId, onBack }) {
     setNotice('Cambios guardados.');
   }
 
+  function openApproval() {
+    setNotice('');
+    setActionError('');
+    setApproving(true);
+  }
+
+  function handleApproved(updated) {
+    setApproving(false);
+    setPlan(updated);
+    setNotice('Plan aprobado.');
+  }
+
+  // Con bloqueos, el backend ya guardó los hallazgos recalculados; en un 409
+  // por un plan desactualizado, lo vigente es lo que está en la base. En los
+  // dos casos se vuelve a leer el plan para mostrar el motivo.
+  async function handleApprovalFailed(err) {
+    setApproving(false);
+    setActionError(err.message);
+    if (!isBlockingFindingsError(err) && !isStalePlanError(err)) return;
+    try {
+      setPlan(await getPlan(patientId, plan.id));
+    } catch {
+      // Queda el mensaje del 409; el plan se actualiza al reabrirlo.
+    }
+  }
+
+  async function handleCopy() {
+    setNotice('');
+    setActionError('');
+    setCopying(true);
+    try {
+      const copy = await copyPlan(patientId, plan.id);
+      onOpenPlan(copy.id);
+    } catch (err) {
+      setActionError(err.message);
+      setCopying(false);
+    }
+  }
+
   const findings = groupFindings(plan.findings);
   const counts = findingCounts(plan.findings);
+  const blockedReason =
+    counts.blocking > 0
+      ? `No se puede aprobar: ${counts.blocking === 1 ? 'hay un bloqueo' : `hay ${counts.blocking} bloqueos`}. Corregí la propuesta y guardá los cambios.`
+      : '';
 
   return (
     <div>
@@ -128,25 +193,63 @@ function PlanScreen({ initialPlan, patient, patientId, onBack }) {
 
       <div className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
         <div className="min-w-0 break-words">
-          <h1 className="text-2xl font-bold text-ink">Propuesta de plan alimentario</h1>
+          <h1 className="text-2xl font-bold text-ink">{approved ? 'Plan alimentario' : 'Propuesta de plan alimentario'}</h1>
           <p className="mt-1.5 flex flex-wrap items-center gap-2 text-sm text-muted">
             {patient && `${patient.firstName} ${patient.lastName} · `}
-            <Badge tone="neutral">{planStatusLabel(plan.status)}</Badge>
+            <span>Versión {plan.version}</span>
+            <Badge tone={planStatusTone(plan.status)}>{planStatusLabel(plan.status)}</Badge>
           </p>
+          {approved && <p className="mt-1 text-xs text-muted">Aprobado el {formatDateTime(plan.approvedAt)}</p>}
           {plan.generation && (
             <p className="mt-1 text-xs text-muted">Generada con IA: {formatDateTime(plan.generation.generatedAt)}</p>
           )}
+          {plan.previousPlan && (
+            <p className="mt-1 text-xs text-muted">
+              Creado a partir de la{' '}
+              <button
+                type="button"
+                className="font-medium text-primary hover:underline"
+                onClick={() => onOpenPlan(plan.previousPlan.id)}
+              >
+                versión {plan.previousPlan.version}
+              </button>
+            </p>
+          )}
         </div>
         {!editing && (
-          <Button className="self-start" onClick={startEditing}>
-            Editar propuesta
-          </Button>
+          <div className="flex flex-col gap-2 self-start sm:items-end">
+            <div className="flex flex-wrap gap-2 sm:justify-end">
+              {approved ? (
+                // Solo un aprobado se copia: un borrador se edita (DA-61).
+                <Button onClick={handleCopy} disabled={copying}>
+                  {copying ? 'Creando plan...' : 'Crear plan nuevo a partir de este'}
+                </Button>
+              ) : (
+                <>
+                  <Button onClick={openApproval} disabled={counts.blocking > 0} aria-describedby={blockedReason ? blockedReasonId : undefined}>
+                    Aprobar
+                  </Button>
+                  <Button variant="secondary" onClick={startEditing}>
+                    Editar propuesta
+                  </Button>
+                </>
+              )}
+            </div>
+            {blockedReason && !approved && (
+              <p id={blockedReasonId} className="max-w-md text-body-sm text-danger sm:text-right">
+                {blockedReason}
+              </p>
+            )}
+          </div>
         )}
       </div>
 
-      <p className="mb-6 rounded-xl bg-notice-bg px-3.5 py-2.5 text-body-sm text-notice" role="note">
-        Borrador generado con IA. Revisalo y validalo antes de usarlo con el paciente.
-      </p>
+      {/* Solo lo que salió de la generación: una copia viene de un plan que la nutricionista ya revisó. */}
+      {!approved && !plan.previousPlan && (
+        <p className="mb-6 rounded-xl bg-notice-bg px-3.5 py-2.5 text-body-sm text-notice" role="note">
+          Borrador generado con IA. Revisalo y validalo antes de usarlo con el paciente.
+        </p>
+      )}
 
       <RetrievalNotice status={plan.generation?.retrievalStatus} />
 
@@ -158,8 +261,28 @@ function PlanScreen({ initialPlan, patient, patientId, onBack }) {
         </p>
       )}
 
+      {actionError && (
+        <p className="mb-6 rounded-xl bg-danger-bg px-3.5 py-2.5 text-body-sm text-danger" role="alert">
+          {actionError}
+        </p>
+      )}
+
+      {approving && (
+        <ApprovePlanDialog
+          patientId={patientId}
+          planId={plan.id}
+          missingClinicalData={patient?.missingClinicalData}
+          onApproved={handleApproved}
+          onFailed={handleApprovalFailed}
+          onClose={() => setApproving(false)}
+        />
+      )}
+
       <div className="flex flex-col gap-5">
-        <SectionCard title="Hallazgos" subtitle="Sobre la última versión guardada.">
+        <SectionCard
+          title="Hallazgos"
+          subtitle={approved ? 'Al momento de la aprobación.' : 'Sobre la última versión guardada.'}
+        >
           <div className="flex flex-col gap-3">
             <p className="flex flex-wrap items-center gap-2 text-sm text-ink">
               <Badge tone={counts.blocking > 0 ? 'danger' : 'neutral'}>
@@ -169,7 +292,7 @@ function PlanScreen({ initialPlan, patient, patientId, onBack }) {
                 {counts.warning} {counts.warning === 1 ? 'advertencia' : 'advertencias'}
               </Badge>
             </p>
-            {plan.findings.length > 0 && (
+            {plan.findings.length > 0 && !approved && (
               <p className="text-body-sm text-muted">
                 Para resolver un bloqueo, corregí la propuesta y guardá los cambios.
               </p>

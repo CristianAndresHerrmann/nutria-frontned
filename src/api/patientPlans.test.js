@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { GENERATE_TIMEOUT_MS, generatePlan, getPlan, listPlans, updatePlan } from './patientPlans';
+import { GENERATE_TIMEOUT_MS, approvePlan, copyPlan, generatePlan, getPlan, listPlans, updatePlan } from './patientPlans';
 import { ApiError } from './client';
 
 afterEach(() => {
@@ -86,6 +86,43 @@ describe('edición del borrador (T40)', () => {
     await expect(updatePlan('pac-1', 'p-1', { meals: [] })).rejects.toMatchObject({
       status: 400,
       fields: { meals: 'Opción 1 del almuerzo, ítem 2: el alimento no existe' },
+    });
+  });
+});
+
+describe('aprobación y plan nuevo a partir de otro (T63)', () => {
+  it.each([
+    ['sin confirmación, con body vacío', {}, {}],
+    ['con la confirmación de RF-45', { confirmMissingClinicalData: true }, { confirmMissingClinicalData: true }],
+  ])('aprueba con POST %s', async (_, options, body) => {
+    const fetchMock = stubFetch({ id: 'p-1', status: 'approved' });
+
+    await expect(approvePlan('pac-1', 'p-1', options)).resolves.toMatchObject({ status: 'approved' });
+
+    const [url, request] = fetchMock.mock.calls[0];
+    expect(url).toMatch(/\/patients\/pac-1\/plans\/p-1\/approve$/);
+    expect(request.method).toBe('POST');
+    expect(JSON.parse(request.body)).toEqual(body);
+  });
+
+  it('copia con POST sin body', async () => {
+    const fetchMock = stubFetch({ id: 'p-2', status: 'draft', previousPlanId: 'p-1' }, 201);
+
+    await expect(copyPlan('pac-1', 'p-1')).resolves.toMatchObject({ id: 'p-2' });
+
+    const [url, request] = fetchMock.mock.calls[0];
+    expect(url).toMatch(/\/patients\/pac-1\/plans\/p-1\/copy$/);
+    expect(request.method).toBe('POST');
+    expect(request.body).toBeUndefined();
+  });
+
+  it('propaga el 409 de un plan con bloqueos como ApiError', async () => {
+    stubFetch({ error: { code: 'PLAN_HAS_BLOCKING_FINDINGS', message: 'El plan tiene un bloqueo.', details: { blockingCount: 1 } } }, 409);
+
+    await expect(approvePlan('pac-1', 'p-1')).rejects.toMatchObject({
+      status: 409,
+      code: 'PLAN_HAS_BLOCKING_FINDINGS',
+      details: { blockingCount: 1 },
     });
   });
 });

@@ -201,7 +201,10 @@ describe('ficha y pestañas con respuestas demoradas (AUD-017)', () => {
 });
 
 describe('pestaña Planes (T39)', () => {
-  const summary = (id) => ({ id, patientId: 'A', status: 'draft', createdAt: '2026-10-30T12:00:00Z', updatedAt: '2026-10-30T12:00:00Z' });
+  const summary = (id, fields = {}) => ({
+    id, patientId: 'A', status: 'draft', version: 1, approvedAt: null, previousPlan: null, current: false,
+    createdAt: '2026-10-30T12:00:00Z', updatedAt: '2026-10-30T12:00:00Z', ...fields,
+  });
 
   function button(text) {
     return [...container.querySelectorAll('button')].find((node) => node.textContent === text);
@@ -214,6 +217,49 @@ describe('pestaña Planes (T39)', () => {
     expect(container.textContent).toContain('Borrador');
     await act(async () => button('Ver').click());
     expect(router.state.location.pathname).toBe('/pacientes/A/planes/plan-1');
+  });
+
+  it('muestra la versión, el estado, el origen y la aprobación, con el vigente marcado (T63)', async () => {
+    listPlans.mockResolvedValueOnce([
+      summary('plan-3', { version: 3, previousPlan: { id: 'plan-2', version: 2 } }),
+      summary('plan-2', { version: 2, status: 'approved', approvedAt: '2026-12-01T15:30:00Z', current: true }),
+      summary('plan-1'),
+    ]);
+    await click('Planes');
+
+    const rows = [...container.querySelectorAll('tbody tr')].map((row) => row.textContent);
+    expect(rows).toHaveLength(3);
+    expect(rows[0]).toContain('v3');
+    expect(rows[0]).toContain('Borrador');
+    expect(rows[0]).toContain('De v2');
+    expect(rows[0]).not.toContain('Vigente');
+    expect(rows[1]).toContain('v2');
+    expect(rows[1]).toContain('Aprobado');
+    expect(rows[1]).toContain('Vigente');
+    expect(rows[1]).toContain('Generado con IA');
+    expect(rows[2]).not.toContain('Vigente');
+  });
+
+  it('destaca el plan vigente antes de la tabla y lo abre (T63)', async () => {
+    listPlans.mockResolvedValueOnce([
+      summary('plan-3', { version: 3 }),
+      summary('plan-2', { version: 2, status: 'approved', approvedAt: '2026-12-01T15:30:00Z', current: true }),
+    ]);
+    await click('Planes');
+
+    const current = container.querySelector('section[aria-label="Plan vigente"]');
+    expect(current.textContent).toContain('Versión 2 · aprobado el');
+    expect(current.compareDocumentPosition(container.querySelector('table')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    await act(async () => button('Ver plan vigente').click());
+    expect(router.state.location.pathname).toBe('/pacientes/A/planes/plan-2');
+  });
+
+  it('sin ningún plan aprobado avisa que no hay plan vigente (T63)', async () => {
+    listPlans.mockResolvedValueOnce([summary('plan-1')]);
+    await click('Planes');
+
+    expect(container.querySelector('section[aria-label="Plan vigente"]')).toBeNull();
+    expect(container.textContent).toContain('Sin plan vigente: todavía no hay ningún plan aprobado.');
   });
 
   it('sin planes muestra el estado vacío', async () => {
