@@ -95,6 +95,27 @@ describe('planToForm y formToPayload', () => {
   });
 });
 
+describe('citas que se conservan (T50)', () => {
+  const withCitations = {
+    ...plan,
+    citations: [
+      { id: 'c1', field: 'situationalDiagnosis' },
+      { id: 'c2', field: 'contextualRecommendations' },
+    ],
+  };
+
+  it('manda siempre todas las citas vigentes, y una lista vacía si el plan no tiene', () => {
+    expect(formToPayload(planToForm(withCitations)).citationIds).toEqual(['c1', 'c2']);
+    expect(formToPayload(planToForm(plan)).citationIds).toEqual([]);
+  });
+
+  it('editar un texto conserva las citas', () => {
+    const edited = setText(planToForm(withCitations), 'situationalDiagnosis', 'Otro diagnóstico');
+
+    expect(formToPayload(edited).citationIds).toEqual(['c1', 'c2']);
+  });
+});
+
 describe('edición de ítems', () => {
   it('reemplazar conserva la posición y el ítem nuevo no tiene id hasta guardar', () => {
     const form = planToForm(plan);

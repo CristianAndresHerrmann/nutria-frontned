@@ -291,6 +291,7 @@ describe('edición del borrador (T40)', () => {
           ],
         }],
       }],
+      citationIds: [],
     });
     expect(container.querySelector('[role="status"]').textContent).toBe('Cambios guardados.');
     expect(container.textContent).not.toContain('Hay cambios sin guardar');
@@ -433,5 +434,63 @@ describe('edición del borrador (T40)', () => {
     confirm.mockReturnValue(true);
     await click('Volver a la ficha');
     expect(router.state.location.pathname).toBe('/pacientes/A');
+  });
+});
+
+describe('citas y recuperación del RAG (T50)', () => {
+  // Las citas quedan como traza en el backend: el editor no las muestra.
+  const withCitations = {
+    ...plan,
+    citations: [
+      { id: 'c1', field: 'situationalDiagnosis', title: 'Guía alimentaria ficticia', organization: 'Organismo ficticio', year: 2020, page: 12, sentences: ['Oración ficticia.'] },
+      { id: 'c2', field: 'contextualRecommendations', title: 'Manual ficticio', organization: 'Organismo ficticio', year: 2018, page: 40, sentences: ['Oración contextual.'] },
+    ],
+    generation: { ...plan.generation, retrievalStatus: 'ok' },
+  };
+  const NO_BIBLIOGRAPHY = 'Generado sin bibliografía';
+  const EMPTY = 'No hubo fragmentos de la bibliografía que aplicaran';
+
+  it('no muestra las fuentes ni en lectura ni en edición', async () => {
+    getPlan.mockResolvedValue(withCitations);
+    await render();
+    for (const text of ['Guía alimentaria ficticia', 'Manual ficticio', 'Oración ficticia.', 'pág.', 'Fuentes']) {
+      expect(container.textContent).not.toContain(text);
+    }
+
+    await click('Editar propuesta');
+    expect(container.textContent).not.toContain('Guía alimentaria ficticia');
+    expect(hasButton('Quitar cita')).toBe(false);
+  });
+
+  it('editar un texto y guardar conserva todas las citas', async () => {
+    getPlan.mockResolvedValue(withCitations);
+    updatePlan.mockResolvedValue({ ...withCitations, situationalDiagnosis: 'Diagnóstico editado' });
+    await renderEditing();
+
+    await type(field('Diagnóstico situacional'), 'Diagnóstico editado');
+    await save();
+
+    const payload = updatePlan.mock.calls[0][2];
+    expect(payload.situationalDiagnosis).toBe('Diagnóstico editado');
+    expect(payload.citationIds).toEqual(['c1', 'c2']);
+  });
+
+  it.each([
+    ['unavailable', NO_BIBLIOGRAPHY],
+    ['disabled', NO_BIBLIOGRAPHY],
+    ['empty', EMPTY],
+  ])('con la recuperación %s avisa que la propuesta no tiene fuentes', async (retrievalStatus, message) => {
+    getPlan.mockResolvedValue({ ...plan, generation: { ...plan.generation, retrievalStatus } });
+    await render();
+
+    expect(container.textContent).toContain(message);
+  });
+
+  it.each([['ok'], [null], [undefined]])('con la recuperación %s no avisa nada', async (retrievalStatus) => {
+    getPlan.mockResolvedValue({ ...plan, generation: { ...plan.generation, retrievalStatus } });
+    await render();
+
+    expect(container.textContent).not.toContain(NO_BIBLIOGRAPHY);
+    expect(container.textContent).not.toContain(EMPTY);
   });
 });
