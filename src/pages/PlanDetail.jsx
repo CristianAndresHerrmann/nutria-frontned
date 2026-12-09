@@ -25,6 +25,7 @@ import FormError from '../components/FormError';
 import FormField, { textareaClass } from '../components/FormField';
 import PlanMealFields from '../components/PlanMealFields';
 import PlanMealView from '../components/PlanMealView';
+import RetrievalNotice from '../components/RetrievalNotice';
 
 const TEXT = 'text-sm whitespace-pre-line text-ink';
 const UNSAVED_MESSAGE = 'Hay cambios sin guardar. ¿Salir igual?';
@@ -146,6 +147,8 @@ function PlanScreen({ initialPlan, patient, patientId, onBack }) {
       <p className="mb-6 rounded-xl bg-notice-bg px-3.5 py-2.5 text-body-sm text-notice" role="note">
         Borrador generado con IA. Revisalo y validalo antes de usarlo con el paciente.
       </p>
+
+      <RetrievalNotice status={plan.generation?.retrievalStatus} />
 
       {patient?.missingClinicalData && <MissingClinicalDataWarning />}
 
@@ -287,6 +290,12 @@ function PlanEditor({ plan, form, findings, hasChanges, patientId, onChange, onS
       <SectionCard title="Recomendaciones">
         <div className="flex flex-col gap-5">{editableRecommendationSections(plan).map(textField)}</div>
       </SectionCard>
+
+      {fieldErrors.citationIds && (
+        <p className="rounded-xl bg-danger-bg px-3.5 py-2.5 text-body-sm text-danger" role="alert">
+          {fieldErrors.citationIds}
+        </p>
+      )}
 
       {fieldErrors.meals && (
         <p className="rounded-xl bg-danger-bg px-3.5 py-2.5 text-body-sm text-danger" role="alert">

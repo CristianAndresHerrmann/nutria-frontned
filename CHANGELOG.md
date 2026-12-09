@@ -6,6 +6,8 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.0.0/) y 
 
 ### Added
 
+- **Aviso de propuesta sin bibliografía** (T50, DA-55, punto 5). El plan avisa "Generado sin bibliografía" cuando la búsqueda en la bibliografía falló, y que no hubo fragmentos que aplicaran cuando no encontró ninguno (`RetrievalNotice`).
+  - Las citas del plan (obra, página y oraciones) no se muestran: quedan como traza en el backend. El `PUT` manda siempre `citationIds` con todas las vigentes, así editar el plan no quita ninguna.
 - **Aviso del límite de generaciones** (T73, DA-53). Si el nutricionista superó su límite de generaciones de planes, la pestaña Planes avisa en cuántos minutos puede volver a generar y no ofrece "Reintentar".
 - **Categoría del objetivo en la ficha del paciente** (T61, DA-49): "Bajar de peso", "Otro" o "Sin dato", junto al objetivo en texto libre. Se ve también en el detalle del paciente.
 - **Equipamiento y minutos por día en la ficha del paciente** (T62, DA-48): "¿Tiene horno?", "¿Tiene anafe o cocina?" y "¿Tiene microondas?" (Sin dato, Sí o No) y "Minutos por día para cocinar", en Contexto de cocina, además del texto. Un "No" saca de la generación y del buscador de recetas las que usan ese equipo. Errores por campo.
