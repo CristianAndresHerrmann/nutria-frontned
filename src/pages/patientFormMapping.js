@@ -1,9 +1,28 @@
 import { isMinorFromDateInput, toDateInputValue } from '../utils/date';
 import { CLINICAL_FIELDS } from './patientClinicalFields';
 
-// Categoría del objetivo (T61): solo los objetivos con pautas documentadas
-// (docs/pautas-de-adecuacion.md) y "Otro". El texto libre sigue al lado.
-export const GOAL_CATEGORY_LABELS = { lose_weight: 'Bajar de peso', other: 'Otro' };
+// Categorías del objetivo (T61, T79), con selección múltiple: el texto libre
+// sigue al lado. Bajar, mantener y subir de peso se excluyen entre sí (lo valida
+// el backend). El orden es el de las casillas y el del payload.
+export const GOAL_CATEGORY_LABELS = {
+  lose_weight: 'Bajar de peso',
+  maintain_weight: 'Mantener el peso',
+  gain_weight: 'Subir de peso',
+  gain_muscle: 'Aumentar masa muscular',
+  sports_performance: 'Rendimiento deportivo',
+  improve_habits: 'Mejorar hábitos u ordenar las comidas',
+  other: 'Otro',
+};
+
+// Estado fisiológico (T79): embarazo, con la fecha probable de parto, o lactancia.
+export const PHYSIOLOGICAL_STATE_LABELS = { pregnancy: 'Embarazo', lactation: 'Lactancia' };
+
+export function toggleGoalCategory(categories, value, checked) {
+  const without = categories.filter((category) => category !== value);
+  return checked ? [...without, value] : without;
+}
+
+const inLabelOrder = (categories) => Object.keys(GOAL_CATEGORY_LABELS).filter((value) => categories.includes(value));
 
 // Un booleano opcional se edita con un select de tres opciones: '' (sin dato),
 // 'yes' y 'no'. Así "no cocina" y "no se sabe" no se confunden.
@@ -46,7 +65,10 @@ export const EMPTY_FORM = {
   email: '',
   livesWith: '',
   goal: '',
-  goalCategory: '',
+  goalCategories: [],
+  physiologicalState: '',
+  physiologicalStateSince: '',
+  physiologicalStateUntil: '',
   referenceWeight: '',
   guardianName: '',
   guardianRelationship: '',
@@ -65,7 +87,10 @@ export function patientToForm(patient) {
     email: patient.email || '',
     livesWith: patient.livesWith || '',
     goal: patient.goal || '',
-    goalCategory: patient.goalCategory || '',
+    goalCategories: patient.goalCategories ?? [],
+    physiologicalState: patient.physiologicalState || '',
+    physiologicalStateSince: toDateInputValue(patient.physiologicalStateSince),
+    physiologicalStateUntil: toDateInputValue(patient.physiologicalStateUntil),
     referenceWeight: patient.referenceWeight === null ? '' : String(patient.referenceWeight),
     guardianName: patient.guardianName || '',
     guardianRelationship: patient.guardianRelationship || '',
@@ -78,9 +103,11 @@ export function patientToForm(patient) {
 
 // Si la sección de adulto responsable está oculta (paciente no menor), lo que
 // haya quedado tipeado ahí no se manda: la ficha guardada tiene que reflejar
-// lo que se ve en el formulario, no datos de una fecha que ya se cambió.
+// lo que se ve en el formulario, no datos de una fecha que ya se cambió. Lo mismo
+// con las fechas del estado fisiológico cuando no hay estado.
 export function formToPayload(form) {
   const isMinor = isMinorFromDateInput(form.birthDate);
+  const hasState = Boolean(form.physiologicalState);
 
   return {
     firstName: form.firstName,
@@ -90,7 +117,10 @@ export function formToPayload(form) {
     email: form.email,
     livesWith: form.livesWith,
     goal: form.goal,
-    goalCategory: form.goalCategory,
+    goalCategories: inLabelOrder(form.goalCategories),
+    physiologicalState: form.physiologicalState,
+    physiologicalStateSince: hasState ? form.physiologicalStateSince : '',
+    physiologicalStateUntil: hasState ? form.physiologicalStateUntil : '',
     referenceWeight: form.referenceWeight,
     guardianName: isMinor ? form.guardianName : '',
     guardianRelationship: isMinor ? form.guardianRelationship : '',

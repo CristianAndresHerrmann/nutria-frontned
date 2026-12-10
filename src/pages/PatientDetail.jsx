@@ -6,7 +6,7 @@ import { usePlanGeneration } from '../hooks/usePlanGeneration';
 import { formatDate, formatDateTime } from '../utils/date';
 import { initialsOf } from '../utils/initials';
 import { CLINICAL_TAB, HABITS_TAB, displayClinicalValue, sectionsForTab } from './patientClinicalFields';
-import { GOAL_CATEGORY_LABELS } from './patientFormMapping';
+import { GOAL_CATEGORY_LABELS, PHYSIOLOGICAL_STATE_LABELS } from './patientFormMapping';
 import SectionCard from '../components/SectionCard';
 import PatientConditions from '../components/PatientConditions';
 import PatientConsultations from '../components/PatientConsultations';
@@ -28,6 +28,18 @@ const FIELD_GRID = 'grid min-w-0 grid-cols-1 gap-4 sm:grid-cols-[repeat(auto-fit
 
 // `wide` ocupa la fila entera (texto largo); whitespace-pre-line respeta los
 // saltos de línea que se cargaron en un textarea.
+// El estado con su período: "Embarazo, desde 01/08/2026; fecha probable de parto
+// 08/05/2027" o "Lactancia, desde 12/10/2026".
+function physiologicalStateText({ physiologicalState, physiologicalStateSince, physiologicalStateUntil }) {
+  if (!physiologicalState) return null;
+  const label = PHYSIOLOGICAL_STATE_LABELS[physiologicalState] ?? physiologicalState;
+  const parts = [`${label}, desde ${formatDate(physiologicalStateSince)}`];
+  if (physiologicalStateUntil) {
+    parts.push(`${physiologicalState === 'pregnancy' ? 'fecha probable de parto' : 'hasta'} ${formatDate(physiologicalStateUntil)}`);
+  }
+  return parts.join('; ');
+}
+
 function Field({ label, value, wide = false }) {
   return (
     <div className={`flex min-w-0 flex-col gap-1 break-words ${wide ? 'col-span-full' : ''}`}>
@@ -158,7 +170,11 @@ function PatientDetailContent({ id }) {
           <SectionCard title="Objetivo">
             <div className={FIELD_GRID}>
               <Field label="Objetivo" value={patient.goal} />
-              <Field label="Categoría del objetivo" value={GOAL_CATEGORY_LABELS[patient.goalCategory] ?? null} />
+              <Field
+                label="Categorías del objetivo"
+                value={(patient.goalCategories ?? []).map((value) => GOAL_CATEGORY_LABELS[value] ?? value).join(', ') || null}
+              />
+              <Field label="Estado fisiológico" value={physiologicalStateText(patient)} />
               <Field label="Peso de referencia" value={patient.referenceWeight ? `${patient.referenceWeight} kg` : null} />
             </div>
           </SectionCard>
