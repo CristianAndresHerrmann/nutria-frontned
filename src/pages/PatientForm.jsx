@@ -3,7 +3,14 @@ import { useNavigate, useParams } from 'react-router-dom';
 import { createPatient, getPatient, updatePatient } from '../api/patients';
 import { completeDateValueError, dateValueError, isMinorFromDateInput, todayInputValue } from '../utils/date';
 import { useFormErrors } from '../hooks/useFormErrors';
-import { EMPTY_FORM, GOAL_CATEGORY_LABELS, formToPayload, patientToForm } from './patientFormMapping';
+import {
+  EMPTY_FORM,
+  GOAL_CATEGORY_LABELS,
+  PHYSIOLOGICAL_STATE_LABELS,
+  formToPayload,
+  patientToForm,
+  toggleGoalCategory,
+} from './patientFormMapping';
 import { CLINICAL_SECTIONS } from './patientClinicalFields';
 import SectionCard from '../components/SectionCard';
 import FormField, { inputClass } from '../components/FormField';
@@ -199,22 +206,6 @@ function PatientForm() {
               />
             </FormField>
 
-            <FormField label="Categoría del objetivo" error={fieldErrors.goalCategory}>
-              <select
-                className={inputClass}
-                value={form.goalCategory}
-                aria-invalid={Boolean(fieldErrors.goalCategory)}
-                onChange={(event) => updateField('goalCategory', event.target.value)}
-              >
-                <option value="">Sin dato</option>
-                {Object.entries(GOAL_CATEGORY_LABELS).map(([value, label]) => (
-                  <option key={value} value={value}>
-                    {label}
-                  </option>
-                ))}
-              </select>
-            </FormField>
-
             <FormField label="Peso en el que se sentía cómoda/o" error={fieldErrors.referenceWeight}>
               <input
                 type="number"
@@ -225,6 +216,71 @@ function PatientForm() {
                 onChange={(event) => updateField('referenceWeight', event.target.value)}
               />
             </FormField>
+
+            <fieldset className="flex min-w-0 flex-col gap-2 sm:col-span-2">
+              <legend className="mb-2 text-sm font-medium text-ink">Categorías del objetivo</legend>
+              <div className="grid grid-cols-1 gap-x-6 gap-y-2 sm:grid-cols-2">
+                {Object.entries(GOAL_CATEGORY_LABELS).map(([value, label]) => (
+                  <label key={value} className="flex items-center gap-2 text-sm text-ink">
+                    <input
+                      type="checkbox"
+                      checked={form.goalCategories.includes(value)}
+                      aria-invalid={Boolean(fieldErrors.goalCategories)}
+                      onChange={(event) =>
+                        updateField('goalCategories', toggleGoalCategory(form.goalCategories, value, event.target.checked))
+                      }
+                    />
+                    <span>{label}</span>
+                  </label>
+                ))}
+              </div>
+              {fieldErrors.goalCategories && <span className="text-note text-danger">{fieldErrors.goalCategories}</span>}
+            </fieldset>
+          </div>
+        </SectionCard>
+
+        <SectionCard title="Estado fisiológico" subtitle="Embarazo o lactancia, si corresponde.">
+          <div className={FORM_GRID}>
+            <FormField label="Estado" error={fieldErrors.physiologicalState}>
+              <select
+                className={inputClass}
+                value={form.physiologicalState}
+                aria-invalid={Boolean(fieldErrors.physiologicalState)}
+                onChange={(event) => updateField('physiologicalState', event.target.value)}
+              >
+                <option value="">Ninguno</option>
+                {Object.entries(PHYSIOLOGICAL_STATE_LABELS).map(([value, label]) => (
+                  <option key={value} value={value}>
+                    {label}
+                  </option>
+                ))}
+              </select>
+            </FormField>
+
+            {form.physiologicalState && (
+              <FormField label="Desde" required error={fieldErrors.physiologicalStateSince}>
+                <DateInput
+                  value={form.physiologicalStateSince}
+                  max={todayInputValue()}
+                  invalid={Boolean(fieldErrors.physiologicalStateSince)}
+                  onChange={(value) => updateField('physiologicalStateSince', value)}
+                />
+              </FormField>
+            )}
+
+            {form.physiologicalState && (
+              <FormField
+                label={form.physiologicalState === 'pregnancy' ? 'Fecha probable de parto' : 'Hasta (opcional)'}
+                required={form.physiologicalState === 'pregnancy'}
+                error={fieldErrors.physiologicalStateUntil}
+              >
+                <DateInput
+                  value={form.physiologicalStateUntil}
+                  invalid={Boolean(fieldErrors.physiologicalStateUntil)}
+                  onChange={(value) => updateField('physiologicalStateUntil', value)}
+                />
+              </FormField>
+            )}
           </div>
         </SectionCard>
 

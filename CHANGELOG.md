@@ -6,6 +6,11 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.0.0/) y 
 
 ### Added
 
+- **Categorías del objetivo con selección múltiple y estado fisiológico en la ficha del paciente** (T79, DA-64).
+  - Casillas en lugar del selector: Bajar de peso, Mantener el peso, Subir de peso, Aumentar masa muscular, Rendimiento deportivo, Mejorar hábitos u ordenar las comidas y Otro. El error de las de peso excluyentes se muestra en el campo.
+  - Sección "Estado fisiológico": Ninguno, Embarazo o Lactancia, con "Desde" y, en embarazo, la fecha probable de parto (obligatoria); en lactancia, "Hasta (opcional)". Las fechas se mandan solo con un estado elegido.
+  - El detalle del paciente muestra las categorías y el estado con su período.
+
 - **Aprobación del plan y planes nuevos a partir de un aprobado** (T63; DA-61; RF-42, RF-45, RF-48, RF-53).
   - El editor suma "Aprobar". Con bloqueos queda deshabilitado y muestra el motivo junto al botón. Aprobar abre un diálogo (`ApprovePlanDialog`) que avisa que el plan aprobado no se puede modificar. Si al paciente le faltan datos clínicos, pide además la confirmación de RF-45 con una casilla obligatoria. Si el backend encuentra bloqueos al revalidar, el plan se vuelve a leer y se muestra el motivo.
   - Un plan aprobado se muestra en lectura, con su fecha de aprobación y sin "Editar propuesta"; sus hallazgos son los del momento de la aprobación.
