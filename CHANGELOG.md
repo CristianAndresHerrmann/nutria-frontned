@@ -38,6 +38,10 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.0.0/) y 
 
 - Aviso de entorno de prueba (`EnvironmentBanner`) y la variable `VITE_ENV_LABEL`. El aviso fijo tapaba contenido y su reserva de altura dejaba un salto al final de cada pantalla. La regla de usar solo datos ficticios en staging (RNF-08) se recuerda al dar cada cuenta (README de `nutria-backend`, sección "Staging"). `docs/responsive.md` deja de revisar el banner.
 
+### Security
+
+- `vite` pasa de 8.3.5 a 8.4.4 (T85), por un advisory crítico de ejecución remota de código en el servidor de desarrollo expuesto a la red (GHSA-p4f5-76q4-ffq7), que cortaba `npm audit --audit-level=high` en la CI. Dentro de su rango: solo cambia el lockfile.
+
 ## [0.0.3] - 2026-11-01
 
 Incremento 3 (ver `docs/cierre-incremento-3.md` en el repo raíz).
