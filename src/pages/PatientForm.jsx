@@ -64,11 +64,34 @@ function PatientForm() {
   const isMinor = isMinorFromDateInput(form.birthDate);
   const birthDateRange = { max: todayInputValue() };
   const birthDateError = fieldErrors.birthDate || completeDateValueError(form.birthDate, birthDateRange);
+  const stateSinceRange = { max: todayInputValue() };
+  const stateSinceError =
+    fieldErrors.physiologicalStateSince || completeDateValueError(form.physiologicalStateSince, stateSinceRange);
+  const stateUntilError = fieldErrors.physiologicalStateUntil || completeDateValueError(form.physiologicalStateUntil);
 
-  function updateBirthDate(value) {
-    updateField('birthDate', value);
+  function updateDate(field, value) {
+    updateField(field, value);
     // El error del último intento de guardado ya no aplica a la fecha nueva.
-    clearField('birthDate');
+    clearField(field);
+  }
+
+  function updatePhysiologicalState(value) {
+    updateField('physiologicalState', value);
+    // Sus fechas se ocultan o cambian de significado: un error anterior ya no aplica.
+    clearField('physiologicalState');
+    clearField('physiologicalStateSince');
+    clearField('physiologicalStateUntil');
+  }
+
+  // Las fechas del estado se controlan solo con un estado elegido: sin él están
+  // ocultas y no se mandan.
+  function localDateErrors() {
+    const errors = { birthDate: dateValueError(form.birthDate, birthDateRange) };
+    if (form.physiologicalState) {
+      errors.physiologicalStateSince = dateValueError(form.physiologicalStateSince, stateSinceRange);
+      errors.physiologicalStateUntil = dateValueError(form.physiologicalStateUntil);
+    }
+    return errors;
   }
 
   async function handleSubmit(event) {
@@ -77,9 +100,9 @@ function PatientForm() {
 
     // Una fecha inexistente (30/02), incompleta o futura se advierte en su campo
     // y no se manda: el backend la rechazaría igual, pero no hace falta el viaje.
-    const localBirthDateError = dateValueError(form.birthDate, birthDateRange);
-    if (localBirthDateError) {
-      showFieldErrors({ birthDate: localBirthDateError });
+    const dateErrors = localDateErrors();
+    if (Object.values(dateErrors).some(Boolean)) {
+      showFieldErrors(dateErrors);
       return;
     }
 
@@ -157,7 +180,7 @@ function PatientForm() {
                 value={form.birthDate}
                 max={birthDateRange.max}
                 invalid={Boolean(birthDateError)}
-                onChange={updateBirthDate}
+                onChange={(value) => updateDate('birthDate', value)}
               />
             </FormField>
 
@@ -246,7 +269,7 @@ function PatientForm() {
                 className={inputClass}
                 value={form.physiologicalState}
                 aria-invalid={Boolean(fieldErrors.physiologicalState)}
-                onChange={(event) => updateField('physiologicalState', event.target.value)}
+                onChange={(event) => updatePhysiologicalState(event.target.value)}
               >
                 <option value="">Ninguno</option>
                 {Object.entries(PHYSIOLOGICAL_STATE_LABELS).map(([value, label]) => (
@@ -258,12 +281,12 @@ function PatientForm() {
             </FormField>
 
             {form.physiologicalState && (
-              <FormField label="Desde" required error={fieldErrors.physiologicalStateSince}>
+              <FormField label="Desde" required error={stateSinceError}>
                 <DateInput
                   value={form.physiologicalStateSince}
-                  max={todayInputValue()}
-                  invalid={Boolean(fieldErrors.physiologicalStateSince)}
-                  onChange={(value) => updateField('physiologicalStateSince', value)}
+                  max={stateSinceRange.max}
+                  invalid={Boolean(stateSinceError)}
+                  onChange={(value) => updateDate('physiologicalStateSince', value)}
                 />
               </FormField>
             )}
@@ -272,12 +295,12 @@ function PatientForm() {
               <FormField
                 label={form.physiologicalState === 'pregnancy' ? 'Fecha probable de parto' : 'Hasta (opcional)'}
                 required={form.physiologicalState === 'pregnancy'}
-                error={fieldErrors.physiologicalStateUntil}
+                error={stateUntilError}
               >
                 <DateInput
                   value={form.physiologicalStateUntil}
-                  invalid={Boolean(fieldErrors.physiologicalStateUntil)}
-                  onChange={(value) => updateField('physiologicalStateUntil', value)}
+                  invalid={Boolean(stateUntilError)}
+                  onChange={(value) => updateDate('physiologicalStateUntil', value)}
                 />
               </FormField>
             )}
