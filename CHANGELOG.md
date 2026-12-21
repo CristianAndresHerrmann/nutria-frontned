@@ -6,6 +6,8 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.0.0/) y 
 
 ### Added
 
+- **HTTPS en el stack local** (T87). `VITE_API_URL` pasa a `https://api.local.nutria.com` en `.env.example`. Hay que actualizar el `.env` propio y recrear el contenedor.
+
 - **Categorías del objetivo con selección múltiple y estado fisiológico en la ficha del paciente** (T79, DA-64).
   - Casillas en lugar del selector: Bajar de peso, Mantener el peso, Subir de peso, Aumentar masa muscular, Rendimiento deportivo, Mejorar hábitos u ordenar las comidas y Otro. El error de las de peso excluyentes se muestra en el campo.
   - Sección "Estado fisiológico": Ninguno, Embarazo o Lactancia, con "Desde" y, en embarazo, la fecha probable de parto (obligatoria); en lactancia, "Hasta (opcional)". Las fechas se mandan solo con un estado elegido.
