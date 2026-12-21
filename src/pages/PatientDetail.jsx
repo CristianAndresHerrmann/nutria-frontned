@@ -26,8 +26,6 @@ const TABS = ['Resumen', CLINICAL_TAB, HABITS_TAB, CONSULTATIONS_TAB, MEASUREMEN
 
 const FIELD_GRID = 'grid min-w-0 grid-cols-1 gap-4 sm:grid-cols-[repeat(auto-fit,minmax(180px,1fr))]';
 
-// `wide` ocupa la fila entera (texto largo); whitespace-pre-line respeta los
-// saltos de línea que se cargaron en un textarea.
 // El estado con su período: "Embarazo, desde 01/08/2026; fecha probable de parto
 // 08/05/2027" o "Lactancia, desde 12/10/2026".
 function physiologicalStateText({ physiologicalState, physiologicalStateSince, physiologicalStateUntil }) {
@@ -40,6 +38,8 @@ function physiologicalStateText({ physiologicalState, physiologicalStateSince, p
   return parts.join('; ');
 }
 
+// `wide` ocupa la fila entera (texto largo); whitespace-pre-line respeta los
+// saltos de línea que se cargaron en un textarea.
 function Field({ label, value, wide = false }) {
   return (
     <div className={`flex min-w-0 flex-col gap-1 break-words ${wide ? 'col-span-full' : ''}`}>
