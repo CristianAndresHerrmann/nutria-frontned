@@ -6,6 +6,11 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.0.0/) y 
 
 ### Added
 
+- **Proponer una receta con IA** (T69; DA-70; RF-39). En la edición del borrador, cada comida suma "Proponer receta con IA" al lado de "Agregar opción", deshabilitado si la comida ya tiene el máximo de opciones.
+  - Abre un diálogo (`RecipeProposalDialog`) con la propuesta en un formulario editable, el aviso de que la generó la IA y sus hallazgos. "Incorporar al plan" la guarda y la suma como una opción nueva de la comida; el plan cambia al guardar el borrador. "Descartar" no guarda nada.
+  - "Guardar también en mi catálogo", sin marcar por defecto.
+  - Si un ingrediente está bloqueado para el paciente, el motivo se ve en el diálogo, que sigue abierto. Si la IA falla se puede reintentar, y con el límite alcanzado avisa cuándo volver.
+  - Los campos de la receta pasan a `RecipeFields`, que comparten el diálogo y el formulario de Recetas.
 - **Pruebas E2E en los PR** (T75; DA-69). `.github/workflows/e2e.yml` corre en cada PR las pruebas de extremo a extremo del repo raíz, con este repo en el commit del PR: login, ficha del paciente con su primera consulta, receta propia, bloqueo por una alergia nueva, y generar una propuesta, corregir su bloqueo, aprobar, crear un plan nuevo y exportar a PDF. Sin secrets y con el proveedor de IA simulado. No forma parte de `ci.yml`, así que el despliegue a staging no lo espera.
 - **Exportar el plan aprobado a PDF** (T64; DA-68, DA-54; RF-32, RF-50, RF-52).
   - Botón "Exportar PDF", solo en un plan aprobado. Abre un diálogo (`ExportPlanDialog`) para incluir o no las recetas y el nombre de la nutricionista, y para elegir la estación u omitir la sección. Si una receta se modificó después de aprobar el plan, el diálogo la nombra.

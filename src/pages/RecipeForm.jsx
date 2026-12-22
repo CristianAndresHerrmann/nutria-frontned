@@ -1,26 +1,15 @@
 import { useEffect, useState } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { createRecipe, getRecipe, updateRecipe } from '../api/recipes';
-import { COOKING_METHODS, MEAL_TYPES } from '../utils/recipeLabels';
-import {
-  EMPTY_RECIPE_FORM,
-  addIngredient,
-  formToPayload,
-  moveIngredient,
-  recipeToDraft,
-  recipeToForm,
-  toggleMealType,
-} from './recipeFormMapping';
+import { EMPTY_RECIPE_FORM, formToPayload, recipeToDraft, recipeToForm } from './recipeFormMapping';
 import { useFormErrors } from '../hooks/useFormErrors';
 import SectionCard from '../components/SectionCard';
-import FormField, { inputClass, textareaClass } from '../components/FormField';
 import FormError from '../components/FormError';
-import RecipeIngredientsFields from '../components/RecipeIngredientsFields';
+import RecipeFields from '../components/RecipeFields';
 import BackButton from '../components/BackButton';
 import Button from '../components/Button';
 import iconCheck from '../assets/icons/icon-check.svg';
 
-const FORM_GRID = 'grid grid-cols-1 gap-x-6 gap-y-5 sm:grid-cols-2 xl:grid-cols-3';
 const LIST_PATH = '/catalogos/recetas';
 const COMMON_READ_ONLY_MESSAGE = 'Las recetas comunes son de solo lectura.';
 
@@ -142,123 +131,12 @@ function RecipeForm() {
       </div>
 
       <form className="flex flex-col gap-5" onSubmit={handleSubmit} noValidate>
-        <SectionCard title="Receta">
-          <div className="flex flex-col gap-5">
-            <FormField label="Nombre" required error={fieldErrors.name}>
-              <input
-                className={inputClass}
-                placeholder="Ej. Ensalada de arroz y atún"
-                value={form.name}
-                onChange={(event) => updateField('name', event.target.value)}
-                aria-invalid={Boolean(fieldErrors.name)}
-                required
-              />
-            </FormField>
-
-            <div className={FORM_GRID}>
-              <FormField label="Método de cocción" error={fieldErrors.cookingMethod}>
-                <select
-                  className={inputClass}
-                  value={form.cookingMethod}
-                  onChange={(event) => updateField('cookingMethod', event.target.value)}
-                  aria-invalid={Boolean(fieldErrors.cookingMethod)}
-                >
-                  <option value="">Sin dato</option>
-                  {COOKING_METHODS.map(({ value, label }) => (
-                    <option key={value} value={value}>
-                      {label}
-                    </option>
-                  ))}
-                </select>
-              </FormField>
-
-              <FormField label="Tiempo (minutos)" error={fieldErrors.timeMinutes}>
-                <input
-                  type="number"
-                  min="1"
-                  step="1"
-                  className={inputClass}
-                  placeholder="Ej. 25"
-                  value={form.timeMinutes}
-                  onChange={(event) => updateField('timeMinutes', event.target.value)}
-                  aria-invalid={Boolean(fieldErrors.timeMinutes)}
-                />
-              </FormField>
-
-              <FormField label="Lugar de compra" error={fieldErrors.purchasePlace}>
-                <input
-                  className={inputClass}
-                  placeholder="Ej. Verdulería"
-                  value={form.purchasePlace}
-                  onChange={(event) => updateField('purchasePlace', event.target.value)}
-                  aria-invalid={Boolean(fieldErrors.purchasePlace)}
-                />
-              </FormField>
-            </div>
-
-            <fieldset className="flex min-w-0 flex-col gap-2">
-              <legend className="mb-2 text-sm font-medium text-ink">
-                Tipos de comida <span className="text-primary">*</span>
-              </legend>
-              <div className="grid grid-cols-1 gap-x-6 gap-y-2 sm:grid-cols-2 xl:grid-cols-4">
-                {MEAL_TYPES.map(({ value, label }) => (
-                  <label key={value} className="flex items-center gap-2 text-sm text-ink">
-                    <input
-                      type="checkbox"
-                      checked={form.mealTypes.includes(value)}
-                      onChange={(event) => updateField('mealTypes', toggleMealType(form.mealTypes, value, event.target.checked))}
-                    />
-                    <span>{label}</span>
-                  </label>
-                ))}
-              </div>
-              {fieldErrors.mealTypes && <span className="text-note text-danger">{fieldErrors.mealTypes}</span>}
-            </fieldset>
-          </div>
-        </SectionCard>
-
-        <SectionCard
-          title={
-            <>
-              Ingredientes <span className="text-primary">*</span>
-            </>
-          }
-          subtitle="Agregá cada alimento una sola vez. Si se usa en varias etapas, indicalo en la preparación."
-        >
-          <RecipeIngredientsFields
-            rows={form.ingredients}
-            error={fieldErrors.ingredients}
-            onAdd={(food) => updateIngredients((rows) => addIngredient(rows, food))}
-            onQuantityChange={(key, quantityDescription) =>
-              updateIngredients((rows) => rows.map((row) => (row.key === key ? { ...row, quantityDescription } : row)))
-            }
-            onMove={(key, offset) => updateIngredients((rows) => moveIngredient(rows, key, offset))}
-            onRemove={(key) => updateIngredients((rows) => rows.filter((row) => row.key !== key))}
-          />
-        </SectionCard>
-
-        <SectionCard title="Preparación">
-          <div className="flex flex-col gap-5">
-            <FormField label="Preparación" error={fieldErrors.preparation}>
-              <textarea
-                className={textareaClass}
-                value={form.preparation}
-                onChange={(event) => updateField('preparation', event.target.value)}
-                aria-invalid={Boolean(fieldErrors.preparation)}
-              />
-            </FormField>
-
-            <FormField label="Nota final" error={fieldErrors.finalNote}>
-              <textarea
-                className={textareaClass}
-                placeholder="Ej. Se conserva en heladera hasta el día siguiente"
-                value={form.finalNote}
-                onChange={(event) => updateField('finalNote', event.target.value)}
-                aria-invalid={Boolean(fieldErrors.finalNote)}
-              />
-            </FormField>
-          </div>
-        </SectionCard>
+        <RecipeFields
+          form={form}
+          fieldErrors={fieldErrors}
+          onFieldChange={updateField}
+          onIngredientsChange={updateIngredients}
+        />
 
         {isEditMode && (
           <SectionCard title="Disponibilidad">

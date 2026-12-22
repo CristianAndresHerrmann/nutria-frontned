@@ -61,3 +61,21 @@ export function exportPlan(patientId, planId, { includeRecipes, includeNutrition
     timeoutMs: EXPORT_TIMEOUT_MS,
   });
 }
+
+// Receta propuesta por la IA para una comida del borrador (T69; RF-39): { generationId,
+// recipe, findings }. No guarda ninguna receta. Mismo tope que la generación del plan.
+export function generateRecipe(patientId, planId, mealType) {
+  return apiRequest(`${plansPath(patientId)}/${planId}/recipes/generate`, {
+    method: 'POST',
+    body: { mealType },
+    timeoutMs: GENERATE_TIMEOUT_MS,
+  });
+}
+
+// Guarda la receta como la dejó el profesional: queda privada y, con `saveToCatalog`,
+// disponible en su catálogo. Con un ingrediente que el paciente no puede consumir
+// responde 409 RECIPE_HAS_BLOCKING_FINDINGS, con los hallazgos en details.findings. No
+// modifica el plan: la receta se suma al guardar el borrador.
+export function addGeneratedRecipe(patientId, planId, data) {
+  return apiRequest(`${plansPath(patientId)}/${planId}/recipes`, { method: 'POST', body: data });
+}
