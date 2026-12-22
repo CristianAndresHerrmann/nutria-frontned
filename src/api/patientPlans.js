@@ -11,6 +11,10 @@ function plansPath(patientId) {
 // con el default de 15 s cortaría antes y un reintento podría duplicar el plan.
 export const GENERATE_TIMEOUT_MS = 40_000;
 
+// Generar el PDF tarda menos de un segundo; el margen es para bajarlo con una
+// conexión lenta.
+const EXPORT_TIMEOUT_MS = 30_000;
+
 export function listPlans(patientId) {
   return apiRequest(plansPath(patientId));
 }
@@ -44,4 +48,16 @@ export function approvePlan(patientId, planId, { confirmMissingClinicalData } = 
 // crea un borrador con la versión siguiente, vinculado al de origen.
 export function copyPlan(patientId, planId) {
   return apiRequest(`${plansPath(patientId)}/${planId}/copy`, { method: 'POST' });
+}
+
+// PDF del plan aprobado (T64; RF-49 a RF-53): { blob, fileName }. Es POST porque la
+// primera exportación deja su fecha en el plan. Un borrador responde 409
+// PLAN_NOT_APPROVED.
+export function exportPlan(patientId, planId, { includeRecipes, includeNutritionist, season }) {
+  return apiRequest(`${plansPath(patientId)}/${planId}/export`, {
+    method: 'POST',
+    body: { includeRecipes, includeNutritionist, season },
+    file: true,
+    timeoutMs: EXPORT_TIMEOUT_MS,
+  });
 }

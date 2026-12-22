@@ -113,12 +113,33 @@ async function readJson(response) {
   }
 }
 
+// Un archivo y el nombre que le puso el backend (Content-Disposition; Express lo
+// manda sin comillas si no hacen falta). La descarga se puede cortar después de
+// recibir las cabeceras.
+async function readFile(response) {
+  const fileName = /filename="?([^";]+)"?/.exec(response.headers.get('Content-Disposition') ?? '')?.[1];
+  try {
+    return { blob: await response.blob(), fileName: fileName ?? 'archivo' };
+  } catch (error) {
+    throw requestError(error);
+  }
+}
+
+function requestError(error) {
+  return error?.name === 'TimeoutError'
+    ? new ApiError({ status: 0, code: 'TIMEOUT', message: TIMEOUT_MESSAGE })
+    : new ApiError({ status: 0, code: 'NETWORK_ERROR', message: NETWORK_ERROR_MESSAGE });
+}
+
 // Único punto de salida hacia el backend. Devuelve el JSON de la respuesta o
 // tira ApiError; nunca deja escapar un error crudo de fetch.
 //
+// `file: true` para una descarga: devuelve { blob, fileName }. Un error llega igual
+// en JSON.
+//
 // `auth: false` para el login: ahí un 401 son credenciales inválidas, no una
 // sesión vencida, y no tiene que disparar el cierre de sesión.
-export async function apiRequest(path, { method = 'GET', body, auth = true, timeoutMs = DEFAULT_TIMEOUT_MS } = {}) {
+export async function apiRequest(path, { method = 'GET', body, auth = true, file = false, timeoutMs = DEFAULT_TIMEOUT_MS } = {}) {
   const headers = {};
   const token = auth ? getToken() : null;
 
@@ -134,11 +155,10 @@ export async function apiRequest(path, { method = 'GET', body, auth = true, time
       signal: AbortSignal.timeout(timeoutMs),
     });
   } catch (error) {
-    if (error?.name === 'TimeoutError') {
-      throw new ApiError({ status: 0, code: 'TIMEOUT', message: TIMEOUT_MESSAGE });
-    }
-    throw new ApiError({ status: 0, code: 'NETWORK_ERROR', message: NETWORK_ERROR_MESSAGE });
+    throw requestError(error);
   }
+
+  if (file && response.ok) return readFile(response);
 
   const data = await readJson(response);
 

@@ -28,6 +28,22 @@ export function isStalePlanError(err) {
   return err?.code === 'PLAN_APPROVED' || err?.code === 'PLAN_CHANGED';
 }
 
+// Las recetas del plan, sin repetir (T64).
+function planRecipes(plan) {
+  const items = plan.meals.flatMap((meal) => meal.options.flatMap((option) => option.items));
+  return [...new Map(items.filter(({ recipe }) => recipe).map(({ recipe }) => [recipe.id, recipe])).values()];
+}
+
+export function hasRecipes(plan) {
+  return planRecipes(plan).length > 0;
+}
+
+// El plan no copia las recetas: las que cambiaron después de aprobarlo no son las
+// que revisó el profesional.
+export function recipesChangedSinceApproval(plan) {
+  return planRecipes(plan).filter(({ updatedAt }) => new Date(updatedAt) > new Date(plan.approvedAt));
+}
+
 // Texto de un ítem según su tipo y la etiqueta que lo acompaña. Un ítem no
 // reconocido muestra el texto tal como lo propuso la IA.
 export function itemDisplay(item) {

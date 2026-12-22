@@ -21,6 +21,7 @@ import {
 import { PLAN_TEXT_MAX_LENGTH, formToPayload, planToForm, sameContent, setText } from './planForm';
 import SectionCard from '../components/SectionCard';
 import ApprovePlanDialog from '../components/ApprovePlanDialog';
+import ExportPlanDialog from '../components/ExportPlanDialog';
 import MissingClinicalDataWarning from '../components/MissingClinicalDataWarning';
 import Badge from '../components/Badge';
 import BackButton from '../components/BackButton';
@@ -101,6 +102,7 @@ function PlanScreen({ initialPlan, patient, patientId, onBack, onOpenPlan }) {
   const [actionError, setActionError] = useState('');
   const [approving, setApproving] = useState(false);
   const [copying, setCopying] = useState(false);
+  const [exporting, setExporting] = useState(false);
   const blockedReasonId = useId();
   const saved = useMemo(() => planToForm(plan), [plan]);
 
@@ -167,6 +169,17 @@ function PlanScreen({ initialPlan, patient, patientId, onBack, onOpenPlan }) {
     }
   }
 
+  function openExport() {
+    setNotice('');
+    setActionError('');
+    setExporting(true);
+  }
+
+  function handleExported() {
+    setExporting(false);
+    setNotice('PDF descargado.');
+  }
+
   async function handleCopy() {
     setNotice('');
     setActionError('');
@@ -220,10 +233,13 @@ function PlanScreen({ initialPlan, patient, patientId, onBack, onOpenPlan }) {
           <div className="flex flex-col gap-2 self-start sm:items-end">
             <div className="flex flex-wrap gap-2 sm:justify-end">
               {approved ? (
-                // Solo un aprobado se copia: un borrador se edita (DA-61).
-                <Button onClick={handleCopy} disabled={copying}>
-                  {copying ? 'Creando plan...' : 'Crear plan nuevo a partir de este'}
-                </Button>
+                // Solo un aprobado se exporta (RF-49) y se copia: un borrador se edita (DA-61).
+                <>
+                  <Button onClick={openExport}>Exportar PDF</Button>
+                  <Button variant="secondary" onClick={handleCopy} disabled={copying}>
+                    {copying ? 'Creando plan...' : 'Crear plan nuevo a partir de este'}
+                  </Button>
+                </>
               ) : (
                 <>
                   <Button onClick={openApproval} disabled={counts.blocking > 0} aria-describedby={blockedReason ? blockedReasonId : undefined}>
@@ -276,6 +292,10 @@ function PlanScreen({ initialPlan, patient, patientId, onBack, onOpenPlan }) {
           onFailed={handleApprovalFailed}
           onClose={() => setApproving(false)}
         />
+      )}
+
+      {exporting && (
+        <ExportPlanDialog patientId={patientId} plan={plan} onExported={handleExported} onClose={() => setExporting(false)} />
       )}
 
       <div className="flex flex-col gap-5">

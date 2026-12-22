@@ -5,13 +5,15 @@ import { createRoot } from 'react-dom/client';
 import { createMemoryRouter, RouterProvider } from 'react-router-dom';
 import PlanDetail from './PlanDetail';
 import { getPatient } from '../api/patients';
-import { approvePlan, copyPlan, getPlan, updatePlan } from '../api/patientPlans';
+import { approvePlan, copyPlan, exportPlan, getPlan, updatePlan } from '../api/patientPlans';
+import { downloadFile } from '../utils/download';
 import { listFoodGroups } from '../api/catalogs';
 import { listRecipes } from '../api/recipes';
 import { ApiError } from '../api/client';
 
 vi.mock('../api/patients', () => ({ getPatient: vi.fn() }));
-vi.mock('../api/patientPlans', () => ({ getPlan: vi.fn(), updatePlan: vi.fn(), approvePlan: vi.fn(), copyPlan: vi.fn() }));
+vi.mock('../api/patientPlans', () => ({ getPlan: vi.fn(), updatePlan: vi.fn(), approvePlan: vi.fn(), copyPlan: vi.fn(), exportPlan: vi.fn() }));
+vi.mock('../utils/download', () => ({ downloadFile: vi.fn() }));
 vi.mock('../api/catalogs', () => ({ listFoods: vi.fn(), listFoodGroups: vi.fn() }));
 vi.mock('../api/recipes', () => ({ listRecipes: vi.fn() }));
 
@@ -655,6 +657,96 @@ describe('aprobación y versionado del plan (T63)', () => {
 
     expect(copyPlan).toHaveBeenCalledWith('A', 'plan-1');
     expect(router.state.location.pathname).toBe('/pacientes/A/planes/plan-9');
+  });
+
+  describe('exportar a PDF (T64)', () => {
+    const pdf = { blob: new Blob(['%PDF']), fileName: 'plan-alimentario-paciente-ficticio-2026-12-01.pdf' };
+    // La sopa cambió después de la aprobación; la tarta, antes.
+    const withRecipes = {
+      ...approvedPlan,
+      meals: [{
+        ...plan.meals[0],
+        options: [{
+          ...plan.meals[0].options[0],
+          items: [
+            item('i1', { type: 'recipe', recipeId: 'r1', recipe: { id: 'r1', name: 'Tarta ficticia', updatedAt: '2026-11-30T10:00:00Z' } }),
+            item('i2', { type: 'recipe', recipeId: 'r2', recipe: { id: 'r2', name: 'Sopa ficticia', updatedAt: '2026-12-02T10:00:00Z' }, order: 2 }),
+          ],
+        }],
+      }],
+    };
+
+    function checkbox(label) {
+      return [...dialog().querySelectorAll('label')].find((el) => el.textContent === label)?.querySelector('input');
+    }
+
+    beforeEach(() => {
+      exportPlan.mockReset();
+      downloadFile.mockReset();
+    });
+
+    it('descarga el PDF con todo incluido por defecto', async () => {
+      getPlan.mockResolvedValue(withRecipes);
+      exportPlan.mockResolvedValue(pdf);
+      await render();
+
+      await click('Exportar PDF');
+      expect(checkbox('Incluir las recetas del plan').checked).toBe(true);
+      expect(checkbox('Incluir tu nombre en la carátula').checked).toBe(true);
+      await submitDialog();
+
+      expect(exportPlan).toHaveBeenCalledWith('A', 'plan-1', { includeRecipes: true, includeNutritionist: true, season: 'auto' });
+      expect(downloadFile).toHaveBeenCalledWith(pdf);
+      expect(dialog()).toBeNull();
+      expect(container.querySelector('[role="status"]').textContent).toBe('PDF descargado.');
+    });
+
+    it('avisa qué receta cambió después de aprobar, solo si se incluyen las recetas', async () => {
+      getPlan.mockResolvedValue(withRecipes);
+      exportPlan.mockResolvedValue(pdf);
+      await render();
+      await click('Exportar PDF');
+
+      const notice = () => dialog().querySelector('[role="note"]');
+      expect(notice().textContent).toContain('Sopa ficticia');
+      expect(notice().textContent).not.toContain('Tarta ficticia');
+
+      await act(async () => checkbox('Incluir las recetas del plan').click());
+      expect(notice()).toBeNull();
+      await act(async () => checkbox('Incluir tu nombre en la carátula').click());
+      await type(dialog().querySelector('select'), 'none');
+      await submitDialog();
+
+      expect(exportPlan).toHaveBeenCalledWith('A', 'plan-1', { includeRecipes: false, includeNutritionist: false, season: 'none' });
+    });
+
+    it('un plan sin recetas no ofrece incluirlas', async () => {
+      getPlan.mockResolvedValue(approvedPlan);
+      await render();
+      await click('Exportar PDF');
+
+      expect(checkbox('Incluir las recetas del plan')).toBeUndefined();
+      expect(checkbox('Incluir tu nombre en la carátula')).toBeDefined();
+    });
+
+    it('si falla, muestra el error en el diálogo y deja reintentar', async () => {
+      getPlan.mockResolvedValue(approvedPlan);
+      exportPlan.mockRejectedValue(new ApiError({ status: 500, code: 'INTERNAL_ERROR', message: 'Error interno del servidor' }));
+      await render();
+      await click('Exportar PDF');
+      await submitDialog();
+
+      expect(dialog().textContent).toContain('Error interno del servidor');
+      expect(dialogSubmit().disabled).toBe(false);
+      expect(downloadFile).not.toHaveBeenCalled();
+    });
+
+    it('un borrador no se puede exportar (RF-49)', async () => {
+      getPlan.mockResolvedValue(approvable);
+      await render();
+
+      expect(hasButton('Exportar PDF')).toBe(false);
+    });
   });
 
   it('un borrador no ofrece crear un plan nuevo a partir de él: se edita', async () => {
