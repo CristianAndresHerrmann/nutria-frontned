@@ -107,6 +107,10 @@ contenedor; `C` abrevia `docker compose -f nutria-backend/docker-compose.yml`):
 | `docker build` (sin push) | `npm run build -- frontend` |
 | `docker build --target prod` | `docker build --target prod -t nutria-frontend:prod nutria-frontend` |
 
+Las pruebas de extremo a extremo corren aparte, en `.github/workflows/e2e.yml`, también en
+cada PR. Viven en el repo raíz (`e2e/`), y en local se corren con `npm run test:e2e` desde
+`nutria/`.
+
 ## Despliegue en staging
 
 Un push a `staging` dispara `.github/workflows/cd-staging.yml`: corre el CI y, si
