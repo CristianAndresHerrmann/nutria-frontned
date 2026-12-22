@@ -6,6 +6,11 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.0.0/) y 
 
 ### Added
 
+- **Exportar el plan aprobado a PDF** (T64; DA-68, DA-54; RF-32, RF-50, RF-52).
+  - Botón "Exportar PDF", solo en un plan aprobado. Abre un diálogo (`ExportPlanDialog`) para incluir o no las recetas y el nombre de la nutricionista, y para elegir la estación u omitir la sección. Si una receta se modificó después de aprobar el plan, el diálogo la nombra.
+  - "Crear plan nuevo a partir de este" pasa a botón secundario.
+  - El cliente HTTP admite respuestas de archivo (`file: true`), con el nombre que manda el backend.
+
 - **HTTPS en el stack local** (T87). `VITE_API_URL` pasa a `https://api.local.nutria.com` en `.env.example`. Hay que actualizar el `.env` propio y recrear el contenedor.
 
 - **Categorías del objetivo con selección múltiple y estado fisiológico en la ficha del paciente** (T79, DA-64).
@@ -42,6 +47,7 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.0.0/) y 
 
 ### Security
 
+- `parse5` 8.1.1 (lo trae `jsdom`, solo en desarrollo), por GHSA-wp8c-jm64-5g84 (T64).
 - `vite` pasa de 8.3.5 a 8.4.4 (T85), por un advisory crítico de ejecución remota de código en el servidor de desarrollo expuesto a la red (GHSA-p4f5-76q4-ffq7), que cortaba `npm audit --audit-level=high` en la CI. Dentro de su rango: solo cambia el lockfile.
 
 ## [0.0.3] - 2026-11-01

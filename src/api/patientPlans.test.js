@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { GENERATE_TIMEOUT_MS, approvePlan, copyPlan, generatePlan, getPlan, listPlans, updatePlan } from './patientPlans';
+import { GENERATE_TIMEOUT_MS, approvePlan, copyPlan, exportPlan, generatePlan, getPlan, listPlans, updatePlan } from './patientPlans';
 import { ApiError } from './client';
 
 afterEach(() => {
@@ -114,6 +114,41 @@ describe('aprobación y plan nuevo a partir de otro (T63)', () => {
     expect(url).toMatch(/\/patients\/pac-1\/plans\/p-1\/copy$/);
     expect(request.method).toBe('POST');
     expect(request.body).toBeUndefined();
+  });
+
+  it.each([
+    ['attachment; filename=plan-alimentario-x.pdf'],
+    ['attachment; filename="plan-alimentario-x.pdf"'],
+  ])('exporta con POST y devuelve el archivo con el nombre del backend (T64): %s', async (disposition) => {
+    const fetchMock = vi.fn(async () => new Response('%PDF-ficticio', {
+      status: 200,
+      headers: { 'Content-Type': 'application/pdf', 'Content-Disposition': disposition },
+    }));
+    vi.stubGlobal('fetch', fetchMock);
+    const options = { includeRecipes: false, includeNutritionist: true, season: 'winter' };
+
+    const { blob, fileName } = await exportPlan('pac-1', 'p-1', options);
+
+    expect(fileName).toBe('plan-alimentario-x.pdf');
+    expect(await blob.text()).toBe('%PDF-ficticio');
+    const [url, request] = fetchMock.mock.calls[0];
+    expect(url).toMatch(/\/patients\/pac-1\/plans\/p-1\/export$/);
+    expect(request.method).toBe('POST');
+    expect(JSON.parse(request.body)).toEqual(options);
+  });
+
+  it('el error de una exportación llega con su mensaje, aunque se esperaba un archivo', async () => {
+    stubFetch({ error: { code: 'PLAN_NOT_APPROVED', message: 'Solo se exporta un plan aprobado.' } }, 409);
+
+    await expect(exportPlan('pac-1', 'p-1', {})).rejects.toMatchObject({ status: 409, code: 'PLAN_NOT_APPROVED', message: 'Solo se exporta un plan aprobado.' });
+  });
+
+  it('si la descarga se corta a la mitad, es un error de conexión', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => ({
+      ok: true, status: 200, headers: new Headers(), blob: async () => { throw new TypeError('terminated'); },
+    })));
+
+    await expect(exportPlan('pac-1', 'p-1', {})).rejects.toMatchObject({ status: 0, code: 'NETWORK_ERROR' });
   });
 
   it('propaga el 409 de un plan con bloqueos como ApiError', async () => {
