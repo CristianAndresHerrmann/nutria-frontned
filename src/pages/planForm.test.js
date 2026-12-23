@@ -89,6 +89,7 @@ describe('planToForm y formToPayload', () => {
   it('conserva el id del servidor para ubicar los hallazgos guardados', () => {
     const form = planToForm(plan);
 
+    expect(form.meals[0].id).toBe('m1');
     expect(option(form).id).toBe('o1');
     expect(option(form).items.map(({ id }) => id)).toEqual(['i1', 'i2', 'i3', 'i4']);
     expect(new Set(option(form).items.map(({ key }) => key)).size).toBe(4);
