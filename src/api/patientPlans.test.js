@@ -1,5 +1,16 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { GENERATE_TIMEOUT_MS, approvePlan, copyPlan, exportPlan, generatePlan, getPlan, listPlans, updatePlan } from './patientPlans';
+import {
+  GENERATE_TIMEOUT_MS,
+  addGeneratedRecipe,
+  approvePlan,
+  copyPlan,
+  exportPlan,
+  generatePlan,
+  generateRecipe,
+  getPlan,
+  listPlans,
+  updatePlan,
+} from './patientPlans';
 import { ApiError } from './client';
 
 afterEach(() => {
@@ -159,5 +170,37 @@ describe('aprobación y plan nuevo a partir de otro (T63)', () => {
       code: 'PLAN_HAS_BLOCKING_FINDINGS',
       details: { blockingCount: 1 },
     });
+  });
+});
+
+describe('recetas generadas con IA (T69)', () => {
+  it('propone una receta para una comida, con el tope de la generación', async () => {
+    const proposal = { generationId: 'g-1', recipe: {}, findings: [] };
+    const fetchMock = stubFetch(proposal, 201);
+    const timeout = vi.spyOn(AbortSignal, 'timeout');
+
+    await expect(generateRecipe('pac-1', 'p-1', 'lunch')).resolves.toEqual(proposal);
+
+    const [url, options] = fetchMock.mock.calls[0];
+    expect(url).toMatch(/\/patients\/pac-1\/plans\/p-1\/recipes\/generate$/);
+    expect(options.method).toBe('POST');
+    expect(JSON.parse(options.body)).toEqual({ mealType: 'lunch' });
+    expect(timeout).toHaveBeenCalledWith(GENERATE_TIMEOUT_MS);
+  });
+
+  it('guarda la receta editada, y un bloqueo trae sus hallazgos', async () => {
+    const findings = [{ type: 'direct_condition', severity: 'blocking', message: 'Bloqueo ficticio' }];
+    const fetchMock = stubFetch({ error: { code: 'RECIPE_HAS_BLOCKING_FINDINGS', message: 'Bloqueo', details: { findings } } }, 409);
+
+    await expect(addGeneratedRecipe('pac-1', 'p-1', { generationId: 'g-1', saveToCatalog: true })).rejects.toMatchObject({
+      status: 409,
+      code: 'RECIPE_HAS_BLOCKING_FINDINGS',
+      details: { findings },
+    });
+
+    const [url, options] = fetchMock.mock.calls[0];
+    expect(url).toMatch(/\/patients\/pac-1\/plans\/p-1\/recipes$/);
+    expect(options.method).toBe('POST');
+    expect(JSON.parse(options.body)).toEqual({ generationId: 'g-1', saveToCatalog: true });
   });
 });

@@ -447,7 +447,14 @@ function PlanEditor({ plan, form, findings, hasChanges, patientId, onChange, onS
       )}
 
       {form.meals.map((meal) => (
-        <PlanMealFields key={meal.mealType} meal={meal} findings={findings} patientId={patientId} onChange={updateMeals} />
+        <PlanMealFields
+          key={meal.mealType}
+          meal={meal}
+          findings={findings}
+          patientId={patientId}
+          planId={plan.id}
+          onChange={updateMeals}
+        />
       ))}
 
       <div className="sticky bottom-0 z-10 flex flex-col gap-2 border-t border-line bg-surface/95 py-3 backdrop-blur-xs sm:flex-row sm:items-center sm:justify-end sm:gap-4">

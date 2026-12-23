@@ -159,12 +159,12 @@ export function setOptionDescription(form, mealType, optionKey, value) {
 }
 
 // Una opción nueva empieza vacía: el guardado parcial la acepta y la composición
-// incompleta queda como advertencia.
-export function addOption(form, mealType) {
+// incompleta queda como advertencia. Con `items` empieza con esos ítems (T69).
+export function addOption(form, mealType, items = []) {
   return updateMeal(form, mealType, (meal) =>
     meal.options.length >= MAX_OPTIONS
       ? meal
-      : { ...meal, options: [...meal.options, { key: newKey(), id: null, description: '', items: [] }] },
+      : { ...meal, options: [...meal.options, { key: newKey(), id: null, description: '', items }] },
   );
 }
 
