@@ -58,7 +58,7 @@ async function open(optionCount = 1) {
       <form onSubmit={outerSubmit}>
         <PlanMealFields
           meal={form.meals[0]}
-          findings={{ byItem: new Map(), byOption: new Map() }}
+          findings={{ byItem: new Map(), byOption: new Map(), byMeal: new Map() }}
           patientId="pac-1"
           planId="plan-1"
           onChange={onChange}

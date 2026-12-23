@@ -91,6 +91,7 @@ export function planToForm(plan) {
     texts: Object.fromEntries(PLAN_TEXT_FIELDS.map((name) => [name, plan[name] ?? ''])),
     citationIds: (plan.citations ?? []).map(({ id }) => id),
     meals: plan.meals.map((meal) => ({
+      id: meal.id,
       mealType: meal.mealType,
       instructions: meal.instructions ?? '',
       options: meal.options.map(optionRow),

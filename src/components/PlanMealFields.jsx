@@ -113,6 +113,8 @@ function PlanMealFields({ meal, findings, patientId, planId, onChange }) {
           />
         </FormField>
 
+        <FindingList findings={findings.byMeal.get(meal.id)} />
+
         {meal.options.length === 0 && <p className="text-sm text-muted">Sin opciones</p>}
 
         {meal.options.map((option, index) => {

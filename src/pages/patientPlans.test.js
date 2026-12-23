@@ -86,13 +86,15 @@ describe('groupFindings y findingCounts', () => {
     { id: 'f2', severity: 'blocking', optionId: 'o1', optionItemId: 'i1', message: 'Agua: alergia' },
     { id: 'f3', severity: 'warning', optionId: 'o1', optionItemId: null, message: 'Opción 1 del desayuno: falta fruta' },
     { id: 'f4', severity: 'warning', optionId: null, optionItemId: null, message: 'Hallazgo general' },
+    { id: 'f5', severity: 'warning', mealId: 'm1', optionId: null, optionItemId: null, message: 'Desayuno: tiene 2 opciones' },
   ];
 
-  it('ubica cada hallazgo en su ítem, su opción o arriba, en el orden del backend', () => {
-    const { byItem, byOption, general } = groupFindings(findings);
+  it('ubica cada hallazgo en su ítem, su opción, su comida o arriba, en el orden del backend', () => {
+    const { byItem, byOption, byMeal, general } = groupFindings(findings);
 
     expect(byItem.get('i1').map((f) => f.id)).toEqual(['f1', 'f2']);
     expect(byOption.get('o1').map((f) => f.id)).toEqual(['f3']);
+    expect(byMeal.get('m1').map((f) => f.id)).toEqual(['f5']);
     expect(general.map((f) => f.id)).toEqual(['f4']);
   });
 
@@ -104,7 +106,7 @@ describe('groupFindings y findingCounts', () => {
   });
 
   it('cuenta bloqueantes y advertencias', () => {
-    expect(findingCounts(findings)).toEqual({ blocking: 2, warning: 2 });
+    expect(findingCounts(findings)).toEqual({ blocking: 2, warning: 3 });
     expect(findingCounts([])).toEqual({ blocking: 0, warning: 0 });
   });
 });

@@ -6,6 +6,7 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.0.0/) y 
 
 ### Added
 
+- **Avisos de variedad del plan** (T84; DA-72; RF-44). El editor muestra el aviso de receta repetida junto al ítem, el de opción idéntica al pie de la opción y el de pocas opciones al principio de la comida, en lectura y en edición. **Requiere** el backend con `mealId` en los hallazgos.
 - **Proponer una receta con IA** (T69; DA-70; RF-39). En la edición del borrador, cada comida suma "Proponer receta con IA" al lado de "Agregar opción", deshabilitado si la comida ya tiene el máximo de opciones.
   - Abre un diálogo (`RecipeProposalDialog`) con la propuesta en un formulario editable, el aviso de que la generó la IA y sus hallazgos. "Incorporar al plan" la guarda y la suma como una opción nueva de la comida; el plan cambia al guardar el borrador. "Descartar" no guarda nada.
   - "Guardar también en mi catálogo", sin marcar por defecto.

@@ -77,18 +77,21 @@ export function severityBadge(severity) {
 }
 
 // Ubica cada hallazgo donde se muestra: junto a su ítem, al pie de su opción
-// (composición) o arriba de todo si no apunta a ninguno. Conserva el orden del
+// (composición, opción idéntica), al principio de su comida (pocas opciones) o
+// arriba de todo si no apunta a ninguno. Conserva el orden del
 // backend dentro de cada grupo.
 export function groupFindings(findings) {
   const byItem = new Map();
   const byOption = new Map();
+  const byMeal = new Map();
   const general = [];
   for (const finding of findings) {
     if (finding.optionItemId) push(byItem, finding.optionItemId, finding);
     else if (finding.optionId) push(byOption, finding.optionId, finding);
+    else if (finding.mealId) push(byMeal, finding.mealId, finding);
     else general.push(finding);
   }
-  return { byItem, byOption, general };
+  return { byItem, byOption, byMeal, general };
 }
 
 function push(map, key, value) {

@@ -209,6 +209,29 @@ describe('vista de la propuesta (T39)', () => {
     expect(container.textContent).toContain('1 advertencia');
   });
 
+  it('el aviso de pocas opciones se ve una sola vez, al principio de su comida, en lectura y en edición (R-09, T84)', async () => {
+    const message = 'Desayuno: tiene 1 opción y se esperan al menos 3 para intercambiar';
+    getPlan.mockResolvedValue({
+      ...plan,
+      findings: [...plan.findings, { id: 'f3', planId: 'plan-1', mealId: 'm1', optionId: null, optionItemId: null, type: 'few_options', severity: 'warning', message }],
+    });
+    const expectAboveOptions = () => {
+      const notices = [...container.querySelectorAll('span')].filter((el) => el.textContent === message);
+      expect(notices).toHaveLength(1);
+      const [option] = container.querySelectorAll('article');
+      expect(option.contains(notices[0])).toBe(false);
+      expect(notices[0].compareDocumentPosition(option) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+      expect(closest('Desayuno', 'section').contains(notices[0])).toBe(true);
+    };
+
+    await render();
+    expect(container.textContent).toContain('2 advertencias');
+    expectAboveOptions();
+
+    await click('Editar propuesta');
+    expectAboveOptions();
+  });
+
   it('muestra el aviso de datos clínicos faltantes solo cuando corresponde (RF-45)', async () => {
     await render();
     expect(container.textContent).not.toContain('No hay patologías');
