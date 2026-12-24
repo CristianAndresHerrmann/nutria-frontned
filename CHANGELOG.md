@@ -2,7 +2,9 @@
 
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.0.0/) y [Semantic Versioning](https://semver.org/lang/es/). Nunca se documentan credenciales (usuarios, contraseñas, tokens, secrets) aquí, ni siquiera de datos de prueba locales.
 
-## Unreleased
+## [0.0.4] - 2026-12-24
+
+Incremento 4 (ver `docs/cierre-incremento-4.md` en el repo raíz).
 
 ### Added
 
