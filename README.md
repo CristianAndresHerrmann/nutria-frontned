@@ -68,7 +68,7 @@ Desde la carpeta raíz `nutria/`:
 npm run up
 ```
 
-La aplicación queda disponible en `http://local.nutria.com`. Vite y las dependencias
+La aplicación queda disponible en `https://local.nutria.com`. Vite y las dependencias
 corren dentro de Docker. Una vez creados los contenedores, podés iniciar/detener
 el stack desde Docker Desktop: el frontend sigue detectando cambios y actualizando
 el navegador sin una terminal abierta ni builds manuales para los archivos fuente.
@@ -83,7 +83,7 @@ Si el contenedor se creó antes de incorporar estos mounts, hay que recrearlo un
 vez; el comando y el detalle están en el README raíz, "Ver cambios sin rebuildear".
 Staging elimina los mounts y usa el build estático servido por nginx.
 
-Para levantar el stack completo con Docker (frontend + backend + ia + postgres + proxy) con un solo comando, ver la sección "Cómo ejecutar todo el stack con Docker Compose" en el README de `nutria-backend`. En ese modo la aplicación se accede como `http://local.nutria.com` (virtual host servido por Traefik), no por puerto ni por `localhost`.
+Para levantar el stack completo con Docker (frontend + backend + ia + postgres + proxy) con un solo comando, ver la sección "Cómo ejecutar todo el stack con Docker Compose" en el README de `nutria-backend`. En ese modo la aplicación se accede como `https://local.nutria.com` (virtual host servido por Traefik), no por puerto ni por `localhost`.
 
 ## Integración continua
 
@@ -106,6 +106,10 @@ contenedor; `C` abrevia `docker compose -f nutria-backend/docker-compose.yml`):
 | `npm audit --audit-level=high` | `C run --build --rm --no-deps frontend npm audit --audit-level=high` |
 | `docker build` (sin push) | `npm run build -- frontend` |
 | `docker build --target prod` | `docker build --target prod -t nutria-frontend:prod nutria-frontend` |
+
+Las pruebas de extremo a extremo corren aparte, en `.github/workflows/e2e.yml`, también en
+cada PR. Viven en el repo raíz (`e2e/`), y en local se corren con `npm run test:e2e` desde
+`nutria/`.
 
 ## Despliegue en staging
 

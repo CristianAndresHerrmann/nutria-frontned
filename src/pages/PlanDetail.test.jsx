@@ -1,17 +1,19 @@
 // @vitest-environment jsdom
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act } from 'react';
 import { createRoot } from 'react-dom/client';
 import { createMemoryRouter, RouterProvider } from 'react-router-dom';
 import PlanDetail from './PlanDetail';
 import { getPatient } from '../api/patients';
-import { getPlan, updatePlan } from '../api/patientPlans';
+import { approvePlan, copyPlan, exportPlan, getPlan, updatePlan } from '../api/patientPlans';
+import { downloadFile } from '../utils/download';
 import { listFoodGroups } from '../api/catalogs';
 import { listRecipes } from '../api/recipes';
 import { ApiError } from '../api/client';
 
 vi.mock('../api/patients', () => ({ getPatient: vi.fn() }));
-vi.mock('../api/patientPlans', () => ({ getPlan: vi.fn(), updatePlan: vi.fn() }));
+vi.mock('../api/patientPlans', () => ({ getPlan: vi.fn(), updatePlan: vi.fn(), approvePlan: vi.fn(), copyPlan: vi.fn(), exportPlan: vi.fn() }));
+vi.mock('../utils/download', () => ({ downloadFile: vi.fn() }));
 vi.mock('../api/catalogs', () => ({ listFoods: vi.fn(), listFoodGroups: vi.fn() }));
 vi.mock('../api/recipes', () => ({ listRecipes: vi.fn() }));
 
@@ -27,6 +29,9 @@ const plan = {
   id: 'plan-1',
   patientId: 'A',
   status: 'draft',
+  version: 1,
+  previousPlan: null,
+  approvedAt: null,
   situationalDiagnosis: '[Propuesta simulada] Diagnóstico',
   introduction: null,
   objectives: '[Propuesta simulada] Objetivos',
@@ -204,6 +209,29 @@ describe('vista de la propuesta (T39)', () => {
     expect(container.textContent).toContain('1 advertencia');
   });
 
+  it('el aviso de pocas opciones se ve una sola vez, al principio de su comida, en lectura y en edición (R-09, T84)', async () => {
+    const message = 'Desayuno: tiene 1 opción y se esperan al menos 3 para intercambiar';
+    getPlan.mockResolvedValue({
+      ...plan,
+      findings: [...plan.findings, { id: 'f3', planId: 'plan-1', mealId: 'm1', optionId: null, optionItemId: null, type: 'few_options', severity: 'warning', message }],
+    });
+    const expectAboveOptions = () => {
+      const notices = [...container.querySelectorAll('span')].filter((el) => el.textContent === message);
+      expect(notices).toHaveLength(1);
+      const [option] = container.querySelectorAll('article');
+      expect(option.contains(notices[0])).toBe(false);
+      expect(notices[0].compareDocumentPosition(option) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+      expect(closest('Desayuno', 'section').contains(notices[0])).toBe(true);
+    };
+
+    await render();
+    expect(container.textContent).toContain('2 advertencias');
+    expectAboveOptions();
+
+    await click('Editar propuesta');
+    expectAboveOptions();
+  });
+
   it('muestra el aviso de datos clínicos faltantes solo cuando corresponde (RF-45)', async () => {
     await render();
     expect(container.textContent).not.toContain('No hay patologías');
@@ -291,6 +319,7 @@ describe('edición del borrador (T40)', () => {
           ],
         }],
       }],
+      citationIds: [],
     });
     expect(container.querySelector('[role="status"]').textContent).toBe('Cambios guardados.');
     expect(container.textContent).not.toContain('Hay cambios sin guardar');
@@ -435,3 +464,336 @@ describe('edición del borrador (T40)', () => {
     expect(router.state.location.pathname).toBe('/pacientes/A');
   });
 });
+
+describe('citas y recuperación del RAG (T50)', () => {
+  // Las citas quedan como traza en el backend: el editor no las muestra.
+  const withCitations = {
+    ...plan,
+    citations: [
+      { id: 'c1', field: 'situationalDiagnosis', title: 'Guía alimentaria ficticia', organization: 'Organismo ficticio', year: 2020, page: 12, sentences: ['Oración ficticia.'] },
+      { id: 'c2', field: 'contextualRecommendations', title: 'Manual ficticio', organization: 'Organismo ficticio', year: 2018, page: 40, sentences: ['Oración contextual.'] },
+    ],
+    generation: { ...plan.generation, retrievalStatus: 'ok' },
+  };
+  const NO_BIBLIOGRAPHY = 'Generado sin bibliografía';
+  const EMPTY = 'No hubo fragmentos de la bibliografía que aplicaran';
+
+  it('no muestra las fuentes ni en lectura ni en edición', async () => {
+    getPlan.mockResolvedValue(withCitations);
+    await render();
+    for (const text of ['Guía alimentaria ficticia', 'Manual ficticio', 'Oración ficticia.', 'pág.', 'Fuentes']) {
+      expect(container.textContent).not.toContain(text);
+    }
+
+    await click('Editar propuesta');
+    expect(container.textContent).not.toContain('Guía alimentaria ficticia');
+    expect(hasButton('Quitar cita')).toBe(false);
+  });
+
+  it('editar un texto y guardar conserva todas las citas', async () => {
+    getPlan.mockResolvedValue(withCitations);
+    updatePlan.mockResolvedValue({ ...withCitations, situationalDiagnosis: 'Diagnóstico editado' });
+    await renderEditing();
+
+    await type(field('Diagnóstico situacional'), 'Diagnóstico editado');
+    await save();
+
+    const payload = updatePlan.mock.calls[0][2];
+    expect(payload.situationalDiagnosis).toBe('Diagnóstico editado');
+    expect(payload.citationIds).toEqual(['c1', 'c2']);
+  });
+
+  it.each([
+    ['unavailable', NO_BIBLIOGRAPHY],
+    ['disabled', NO_BIBLIOGRAPHY],
+    ['empty', EMPTY],
+  ])('con la recuperación %s avisa que la propuesta no tiene fuentes', async (retrievalStatus, message) => {
+    getPlan.mockResolvedValue({ ...plan, generation: { ...plan.generation, retrievalStatus } });
+    await render();
+
+    expect(container.textContent).toContain(message);
+  });
+
+  it.each([['ok'], [null], [undefined]])('con la recuperación %s no avisa nada', async (retrievalStatus) => {
+    getPlan.mockResolvedValue({ ...plan, generation: { ...plan.generation, retrievalStatus } });
+    await render();
+
+    expect(container.textContent).not.toContain(NO_BIBLIOGRAPHY);
+    expect(container.textContent).not.toContain(EMPTY);
+  });
+});
+
+// T63: aprobación, vista del aprobado y plan nuevo a partir de otro.
+describe('aprobación y versionado del plan (T63)', () => {
+  const originalShow = HTMLDialogElement.prototype.showModal;
+  const originalClose = HTMLDialogElement.prototype.close;
+  // Solo advertencias: se puede aprobar.
+  const approvable = { ...plan, findings: [plan.findings[1]] };
+  const approvedPlan = {
+    ...approvable,
+    id: 'plan-1',
+    status: 'approved',
+    version: 2,
+    approvedAt: '2026-12-01T15:30:00Z',
+    previousPlan: { id: 'plan-0', version: 1 },
+  };
+
+  function dialog() {
+    return document.body.querySelector('dialog');
+  }
+
+  async function submitDialog() {
+    await act(async () => dialog().querySelector('form').dispatchEvent(new Event('submit', { bubbles: true, cancelable: true })));
+  }
+
+  function dialogSubmit() {
+    return [...dialog().querySelectorAll('button')].find((el) => el.type === 'submit');
+  }
+
+  beforeEach(() => {
+    // jsdom no implementa dialog: se simula su apertura y cierre.
+    HTMLDialogElement.prototype.showModal = function showModal() { this.setAttribute('open', ''); };
+    HTMLDialogElement.prototype.close = function close() { this.removeAttribute('open'); };
+  });
+
+  // Después del desmontaje del afterEach general, que cierra el diálogo abierto.
+  afterAll(() => {
+    HTMLDialogElement.prototype.showModal = originalShow;
+    HTMLDialogElement.prototype.close = originalClose;
+    document.body.style.overflow = '';
+  });
+
+  it('con bloqueos, "Aprobar" está deshabilitado y el motivo se ve junto al botón', async () => {
+    await render();
+
+    const approve = button('Aprobar');
+    expect(approve.disabled).toBe(true);
+    const reason = document.getElementById(approve.getAttribute('aria-describedby'));
+    expect(reason.textContent).toBe('No se puede aprobar: hay un bloqueo. Corregí la propuesta y guardá los cambios.');
+    expect(container.textContent).toContain('Versión 1');
+  });
+
+  it('con solo advertencias aprueba desde el diálogo y pasa a la vista del aprobado', async () => {
+    getPlan.mockResolvedValue(approvable);
+    approvePlan.mockResolvedValue({ ...approvedPlan, previousPlan: null, version: 1 });
+    await render();
+
+    expect(button('Aprobar').disabled).toBe(false);
+    await click('Aprobar');
+    expect(dialog().open).toBe(true);
+    expect(dialog().textContent).toContain('Un plan aprobado no se puede modificar');
+    expect(dialog().querySelector('input[type="checkbox"]')).toBeNull();
+    await submitDialog();
+
+    expect(approvePlan).toHaveBeenCalledWith('A', 'plan-1', { confirmMissingClinicalData: false });
+    expect(dialog()).toBeNull();
+    // Un solo aviso: el de la aprobación.
+    expect(container.querySelector('[role="status"]').textContent).toBe('Plan aprobado.');
+    expect(container.querySelector('[role="note"]')).toBeNull();
+    expect(container.textContent).toContain('Aprobado el');
+    expect(hasButton('Aprobar')).toBe(false);
+    expect(hasButton('Editar propuesta')).toBe(false);
+  });
+
+  it('sin datos clínicos pide la confirmación de RF-45 antes de aprobar', async () => {
+    getPlan.mockResolvedValue(approvable);
+    getPatient.mockResolvedValue(patient({ missingClinicalData: true }));
+    approvePlan.mockResolvedValue(approvedPlan);
+    await render();
+
+    await click('Aprobar');
+    const checkbox = dialog().querySelector('input[type="checkbox"]');
+    expect(dialog().textContent).toContain('No hay patologías, alergias, intolerancias ni medicación registradas');
+    expect(dialogSubmit().disabled).toBe(true);
+
+    await act(async () => checkbox.click());
+    expect(dialogSubmit().disabled).toBe(false);
+    await submitDialog();
+
+    expect(approvePlan).toHaveBeenCalledWith('A', 'plan-1', { confirmMissingClinicalData: true });
+  });
+
+  it('si el backend exige la confirmación, la muestra en el campo y el diálogo sigue abierto', async () => {
+    getPlan.mockResolvedValue(approvable);
+    approvePlan.mockRejectedValueOnce(new ApiError({
+      status: 400,
+      code: 'VALIDATION_ERROR',
+      message: 'Confirmalo para aprobar el plan.',
+      details: { fields: { confirmMissingClinicalData: 'Confirmalo para aprobar el plan.' } },
+    }));
+    await render();
+
+    await click('Aprobar');
+    await submitDialog();
+
+    expect(dialog().open).toBe(true);
+    expect(dialog().querySelector('[role="alert"]').textContent).toBe('Confirmalo para aprobar el plan.');
+    const checkbox = dialog().querySelector('input[type="checkbox"]');
+    await act(async () => checkbox.click());
+    expect(dialog().querySelector('input[type="checkbox"]').checked).toBe(true);
+  });
+
+  it('si al aprobar el backend encuentra bloqueos, vuelve a leer el plan y muestra el motivo', async () => {
+    getPlan.mockResolvedValueOnce(approvable).mockResolvedValueOnce(plan);
+    approvePlan.mockRejectedValueOnce(new ApiError({
+      status: 409,
+      code: 'PLAN_HAS_BLOCKING_FINDINGS',
+      message: 'El plan tiene un bloqueo. Corregilo antes de aprobar.',
+      details: { blockingCount: 1 },
+    }));
+    await render();
+
+    await click('Aprobar');
+    await submitDialog();
+
+    expect(dialog()).toBeNull();
+    expect(getPlan).toHaveBeenCalledTimes(2);
+    expect(container.querySelector('[role="alert"]').textContent).toBe('El plan tiene un bloqueo. Corregilo antes de aprobar.');
+    expect(button('Aprobar').disabled).toBe(true);
+  });
+
+  it('un plan aprobado se muestra en lectura, con su fecha, su versión y su origen', async () => {
+    getPlan.mockResolvedValue(approvedPlan);
+    await render();
+
+    expect(container.querySelector('h1').textContent).toBe('Plan alimentario');
+    expect(container.textContent).toContain('Aprobado');
+    expect(container.textContent).toContain('Aprobado el');
+    expect(container.textContent).toContain('Versión 2');
+    expect(container.textContent).toContain('Creado a partir de la versión 1');
+    expect(container.textContent).toContain('Al momento de la aprobación.');
+    expect(container.querySelector('[role="note"]')).toBeNull();
+    expect(hasButton('Editar propuesta')).toBe(false);
+    expect(hasButton('Aprobar')).toBe(false);
+    expect(container.querySelectorAll('input, textarea, select')).toHaveLength(0);
+
+    await click('versión 1');
+    expect(router.state.location.pathname).toBe('/pacientes/A/planes/plan-0');
+  });
+
+  it('"Crear plan nuevo a partir de este" copia el aprobado y abre el plan nuevo', async () => {
+    getPlan.mockResolvedValue(approvedPlan);
+    copyPlan.mockResolvedValue({ ...approvedPlan, id: 'plan-9', status: 'draft', version: 3 });
+    await render();
+
+    await click('Crear plan nuevo a partir de este');
+
+    expect(copyPlan).toHaveBeenCalledWith('A', 'plan-1');
+    expect(router.state.location.pathname).toBe('/pacientes/A/planes/plan-9');
+  });
+
+  describe('exportar a PDF (T64)', () => {
+    const pdf = { blob: new Blob(['%PDF']), fileName: 'plan-alimentario-paciente-ficticio-2026-12-01.pdf' };
+    // La sopa cambió después de la aprobación; la tarta, antes.
+    const withRecipes = {
+      ...approvedPlan,
+      meals: [{
+        ...plan.meals[0],
+        options: [{
+          ...plan.meals[0].options[0],
+          items: [
+            item('i1', { type: 'recipe', recipeId: 'r1', recipe: { id: 'r1', name: 'Tarta ficticia', updatedAt: '2026-11-30T10:00:00Z' } }),
+            item('i2', { type: 'recipe', recipeId: 'r2', recipe: { id: 'r2', name: 'Sopa ficticia', updatedAt: '2026-12-02T10:00:00Z' }, order: 2 }),
+          ],
+        }],
+      }],
+    };
+
+    function checkbox(label) {
+      return [...dialog().querySelectorAll('label')].find((el) => el.textContent === label)?.querySelector('input');
+    }
+
+    beforeEach(() => {
+      exportPlan.mockReset();
+      downloadFile.mockReset();
+    });
+
+    it('descarga el PDF con todo incluido por defecto', async () => {
+      getPlan.mockResolvedValue(withRecipes);
+      exportPlan.mockResolvedValue(pdf);
+      await render();
+
+      await click('Exportar PDF');
+      expect(checkbox('Incluir las recetas del plan').checked).toBe(true);
+      expect(checkbox('Incluir tu nombre en la carátula').checked).toBe(true);
+      await submitDialog();
+
+      expect(exportPlan).toHaveBeenCalledWith('A', 'plan-1', { includeRecipes: true, includeNutritionist: true, season: 'auto' });
+      expect(downloadFile).toHaveBeenCalledWith(pdf);
+      expect(dialog()).toBeNull();
+      expect(container.querySelector('[role="status"]').textContent).toBe('PDF descargado.');
+    });
+
+    it('avisa qué receta cambió después de aprobar, solo si se incluyen las recetas', async () => {
+      getPlan.mockResolvedValue(withRecipes);
+      exportPlan.mockResolvedValue(pdf);
+      await render();
+      await click('Exportar PDF');
+
+      const notice = () => dialog().querySelector('[role="note"]');
+      expect(notice().textContent).toContain('Sopa ficticia');
+      expect(notice().textContent).not.toContain('Tarta ficticia');
+
+      await act(async () => checkbox('Incluir las recetas del plan').click());
+      expect(notice()).toBeNull();
+      await act(async () => checkbox('Incluir tu nombre en la carátula').click());
+      await type(dialog().querySelector('select'), 'none');
+      await submitDialog();
+
+      expect(exportPlan).toHaveBeenCalledWith('A', 'plan-1', { includeRecipes: false, includeNutritionist: false, season: 'none' });
+    });
+
+    it('un plan sin recetas no ofrece incluirlas', async () => {
+      getPlan.mockResolvedValue(approvedPlan);
+      await render();
+      await click('Exportar PDF');
+
+      expect(checkbox('Incluir las recetas del plan')).toBeUndefined();
+      expect(checkbox('Incluir tu nombre en la carátula')).toBeDefined();
+    });
+
+    it('si falla, muestra el error en el diálogo y deja reintentar', async () => {
+      getPlan.mockResolvedValue(approvedPlan);
+      exportPlan.mockRejectedValue(new ApiError({ status: 500, code: 'INTERNAL_ERROR', message: 'Error interno del servidor' }));
+      await render();
+      await click('Exportar PDF');
+      await submitDialog();
+
+      expect(dialog().textContent).toContain('Error interno del servidor');
+      expect(dialogSubmit().disabled).toBe(false);
+      expect(downloadFile).not.toHaveBeenCalled();
+    });
+
+    it('un borrador no se puede exportar (RF-49)', async () => {
+      getPlan.mockResolvedValue(approvable);
+      await render();
+
+      expect(hasButton('Exportar PDF')).toBe(false);
+    });
+  });
+
+  it('un borrador no ofrece crear un plan nuevo a partir de él: se edita', async () => {
+    getPlan.mockResolvedValue(approvable);
+    await render();
+
+    expect(hasButton('Crear plan nuevo a partir de este')).toBe(false);
+    expect(hasButton('Editar propuesta')).toBe(true);
+  });
+
+  it('un borrador creado a partir de otro plan no muestra el aviso de generado con IA', async () => {
+    getPlan.mockResolvedValue({ ...approvable, version: 3, previousPlan: { id: 'plan-0', version: 2 } });
+    await render();
+
+    expect(container.querySelector('[role="note"]')).toBeNull();
+    expect(container.textContent).toContain('Creado a partir de la versión 2');
+    expect(hasButton('Aprobar')).toBe(true);
+  });
+
+  it('mientras se edita no se ofrece aprobar ni copiar', async () => {
+    await renderEditing();
+
+    expect(hasButton('Aprobar')).toBe(false);
+    expect(hasButton('Crear plan nuevo a partir de este')).toBe(false);
+  });
+});
+

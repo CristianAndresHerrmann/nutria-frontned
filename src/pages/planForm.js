@@ -83,10 +83,15 @@ function optionRow(option) {
   };
 }
 
+// citationIds son las citas vigentes del plan (T50): el PUT quita las que no
+// van. La pantalla no muestra las citas (quedan como traza en el backend), así
+// que se mandan siempre todas y ningún guardado las quita.
 export function planToForm(plan) {
   return {
     texts: Object.fromEntries(PLAN_TEXT_FIELDS.map((name) => [name, plan[name] ?? ''])),
+    citationIds: (plan.citations ?? []).map(({ id }) => id),
     meals: plan.meals.map((meal) => ({
+      id: meal.id,
       mealType: meal.mealType,
       instructions: meal.instructions ?? '',
       options: meal.options.map(optionRow),
@@ -120,6 +125,7 @@ export function formToPayload(form) {
         items: option.items.map(itemReference),
       })),
     })),
+    citationIds: form.citationIds,
   };
 }
 
@@ -131,6 +137,7 @@ export function sameContent(a, b) {
 export function setText(form, name, value) {
   return { ...form, texts: { ...form.texts, [name]: value } };
 }
+
 
 // Cambios dentro de una comida (una por tipo) y de una de sus opciones.
 function updateMeal(form, mealType, change) {
@@ -153,12 +160,12 @@ export function setOptionDescription(form, mealType, optionKey, value) {
 }
 
 // Una opción nueva empieza vacía: el guardado parcial la acepta y la composición
-// incompleta queda como advertencia.
-export function addOption(form, mealType) {
+// incompleta queda como advertencia. Con `items` empieza con esos ítems (T69).
+export function addOption(form, mealType, items = []) {
   return updateMeal(form, mealType, (meal) =>
     meal.options.length >= MAX_OPTIONS
       ? meal
-      : { ...meal, options: [...meal.options, { key: newKey(), id: null, description: '', items: [] }] },
+      : { ...meal, options: [...meal.options, { key: newKey(), id: null, description: '', items }] },
   );
 }
 

@@ -3,11 +3,15 @@ import { ApiError } from '../api/client';
 import {
   findingCounts,
   generationErrorMessage,
+  isGenerationRateLimited,
   groupFindings,
   editableRecommendationSections,
+  isBlockingFindingsError,
+  isStalePlanError,
   itemDisplay,
   optionDescription,
   planStatusLabel,
+  planStatusTone,
   planTextSections,
   recommendationSections,
   severityBadge,
@@ -16,13 +20,32 @@ import {
 // Ítems con la forma del serializer: lo que no aplica a su tipo llega en null.
 const baseItem = { foodName: null, foodCategories: [], foodGroupName: null, recipe: null, originalText: null };
 
-describe('planStatusLabel', () => {
+describe('planStatusLabel y planStatusTone', () => {
   it('traduce el estado del backend', () => {
     expect(planStatusLabel('draft')).toBe('Borrador');
+    expect(planStatusLabel('approved')).toBe('Aprobado');
   });
 
   it('deja tal cual un estado que todavía no conoce', () => {
-    expect(planStatusLabel('approved')).toBe('approved');
+    expect(planStatusLabel('archived')).toBe('archived');
+  });
+
+  it('destaca el aprobado y deja neutro el resto', () => {
+    expect(planStatusTone('approved')).toBe('mint');
+    expect(planStatusTone('draft')).toBe('neutral');
+  });
+});
+
+describe('errores de la aprobación (T63)', () => {
+  it('distingue los bloqueos de un plan desactualizado', () => {
+    const blocking = new ApiError({ status: 409, code: 'PLAN_HAS_BLOCKING_FINDINGS', message: 'Bloqueos' });
+    const approved = new ApiError({ status: 409, code: 'PLAN_APPROVED', message: 'Aprobado' });
+    const changed = new ApiError({ status: 409, code: 'PLAN_CHANGED', message: 'Cambió' });
+
+    expect(isBlockingFindingsError(blocking)).toBe(true);
+    expect(isStalePlanError(blocking)).toBe(false);
+    expect([approved, changed].every(isStalePlanError)).toBe(true);
+    expect(isBlockingFindingsError(approved)).toBe(false);
   });
 });
 
@@ -63,13 +86,15 @@ describe('groupFindings y findingCounts', () => {
     { id: 'f2', severity: 'blocking', optionId: 'o1', optionItemId: 'i1', message: 'Agua: alergia' },
     { id: 'f3', severity: 'warning', optionId: 'o1', optionItemId: null, message: 'Opción 1 del desayuno: falta fruta' },
     { id: 'f4', severity: 'warning', optionId: null, optionItemId: null, message: 'Hallazgo general' },
+    { id: 'f5', severity: 'warning', mealId: 'm1', optionId: null, optionItemId: null, message: 'Desayuno: tiene 2 opciones' },
   ];
 
-  it('ubica cada hallazgo en su ítem, su opción o arriba, en el orden del backend', () => {
-    const { byItem, byOption, general } = groupFindings(findings);
+  it('ubica cada hallazgo en su ítem, su opción, su comida o arriba, en el orden del backend', () => {
+    const { byItem, byOption, byMeal, general } = groupFindings(findings);
 
     expect(byItem.get('i1').map((f) => f.id)).toEqual(['f1', 'f2']);
     expect(byOption.get('o1').map((f) => f.id)).toEqual(['f3']);
+    expect(byMeal.get('m1').map((f) => f.id)).toEqual(['f5']);
     expect(general.map((f) => f.id)).toEqual(['f4']);
   });
 
@@ -81,7 +106,7 @@ describe('groupFindings y findingCounts', () => {
   });
 
   it('cuenta bloqueantes y advertencias', () => {
-    expect(findingCounts(findings)).toEqual({ blocking: 2, warning: 2 });
+    expect(findingCounts(findings)).toEqual({ blocking: 2, warning: 3 });
     expect(findingCounts([])).toEqual({ blocking: 0, warning: 0 });
   });
 });
@@ -165,5 +190,38 @@ describe('generationErrorMessage', () => {
   it('cualquier otro error muestra su mensaje', () => {
     const err = new ApiError({ status: 404, code: 'NOT_FOUND', message: 'Paciente no encontrado' });
     expect(generationErrorMessage(err)).toBe('Paciente no encontrado');
+  });
+
+  describe('límite de generaciones (DA-53)', () => {
+    const limited = (details) => new ApiError({
+      status: 429,
+      code: 'GENERATION_RATE_LIMITED',
+      message: 'Alcanzaste el límite de generaciones de planes. Probá de nuevo más tarde.',
+      details,
+    });
+
+    it('avisa en cuántos minutos puede volver a generar, redondeando hacia arriba', () => {
+      expect(generationErrorMessage(limited({ retryAfterSeconds: 1500 }))).toBe(
+        'Alcanzaste el límite de generaciones de planes. Podés volver a generar en 25 minutos.',
+      );
+      expect(generationErrorMessage(limited({ retryAfterSeconds: 61 }))).toBe(
+        'Alcanzaste el límite de generaciones de planes. Podés volver a generar en 2 minutos.',
+      );
+      expect(generationErrorMessage(limited({ retryAfterSeconds: 30 }))).toBe(
+        'Alcanzaste el límite de generaciones de planes. Podés volver a generar en 1 minuto.',
+      );
+    });
+
+    it('sin retryAfterSeconds usa el mensaje del backend', () => {
+      expect(generationErrorMessage(limited(undefined))).toBe(
+        'Alcanzaste el límite de generaciones de planes. Probá de nuevo más tarde.',
+      );
+    });
+
+    it('solo ese código se trata como límite: el login usa TOO_MANY_REQUESTS', () => {
+      expect(isGenerationRateLimited(limited({ retryAfterSeconds: 60 }))).toBe(true);
+      expect(isGenerationRateLimited(new ApiError({ status: 429, code: 'TOO_MANY_REQUESTS', message: 'x' }))).toBe(false);
+      expect(isGenerationRateLimited(null)).toBe(false);
+    });
   });
 });

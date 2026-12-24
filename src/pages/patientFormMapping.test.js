@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { EMPTY_FORM, formToPayload, patientToForm } from './patientFormMapping';
+import { EMPTY_FORM, formToPayload, patientToForm, toggleGoalCategory } from './patientFormMapping';
 
 function baseForm(overrides = {}) {
   return {
@@ -117,10 +117,42 @@ describe('datos clínicos (T16)', () => {
     expect(formToPayload(baseForm({ hasOven: 'no' })).hasOven).toBe(false);
   });
 
-  it('lleva la categoría del objetivo al formulario y al payload, vacía si no hay dato (T61)', () => {
-    expect(patientToForm({ firstName: 'Ana', lastName: 'Diaz', goalCategory: 'lose_weight' }).goalCategory).toBe('lose_weight');
-    expect(patientToForm({ firstName: 'Ana', lastName: 'Diaz', goalCategory: null }).goalCategory).toBe('');
-    expect(formToPayload(baseForm({ goalCategory: 'other' })).goalCategory).toBe('other');
+  it('lleva las categorías del objetivo al formulario y al payload en el orden de las casillas (T61, T79)', () => {
+    expect(patientToForm({ firstName: 'Ana', lastName: 'Diaz', goalCategories: ['gain_weight'] }).goalCategories).toEqual(['gain_weight']);
+    expect(patientToForm({ firstName: 'Ana', lastName: 'Diaz' }).goalCategories).toEqual([]);
+    const payload = formToPayload(baseForm({ goalCategories: ['improve_habits', 'gain_weight'] }));
+    expect(payload.goalCategories).toEqual(['gain_weight', 'improve_habits']);
+  });
+
+  it('marca y desmarca una categoría sin repetirla', () => {
+    expect(toggleGoalCategory(['other'], 'gain_weight', true)).toEqual(['other', 'gain_weight']);
+    expect(toggleGoalCategory(['other', 'gain_weight'], 'gain_weight', true)).toEqual(['other', 'gain_weight']);
+    expect(toggleGoalCategory(['other', 'gain_weight'], 'other', false)).toEqual(['gain_weight']);
+  });
+
+  it('lleva el estado fisiológico con sus fechas, y sin estado no manda fechas (T79)', () => {
+    const form = patientToForm({
+      firstName: 'Ana',
+      lastName: 'Diaz',
+      physiologicalState: 'pregnancy',
+      physiologicalStateSince: '2026-08-01T00:00:00.000Z',
+      physiologicalStateUntil: '2027-05-08T00:00:00.000Z',
+    });
+    expect(form).toMatchObject({
+      physiologicalState: 'pregnancy',
+      physiologicalStateSince: '2026-08-01',
+      physiologicalStateUntil: '2027-05-08',
+    });
+    expect(formToPayload(baseForm(form))).toMatchObject({
+      physiologicalState: 'pregnancy',
+      physiologicalStateSince: '2026-08-01',
+      physiologicalStateUntil: '2027-05-08',
+    });
+    expect(formToPayload(baseForm({ ...form, physiologicalState: '' }))).toMatchObject({
+      physiologicalState: '',
+      physiologicalStateSince: '',
+      physiologicalStateUntil: '',
+    });
   });
 
   it('lleva los minutos por día como texto al formulario y de vuelta al payload (T62)', () => {

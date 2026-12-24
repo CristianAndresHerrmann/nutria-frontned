@@ -25,11 +25,12 @@ function OptionItem({ item, findings }) {
 }
 
 // Una comida del borrador en modo lectura (T39), con los hallazgos de la
-// última versión guardada junto a cada ítem u opción.
+// última versión guardada junto a cada ítem, opción o comida.
 function PlanMealView({ meal, findings }) {
   return (
     <SectionCard title={mealTypeLabel(meal.mealType)} subtitle={meal.instructions}>
       <div className="flex flex-col gap-4">
+        <FindingList findings={findings.byMeal.get(meal.id)} />
         {meal.options.length === 0 && <p className="text-sm text-muted">Sin opciones</p>}
         {meal.options.map((option) => {
           const description = optionDescription(option);

@@ -2,10 +2,40 @@
 
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.0.0/) y [Semantic Versioning](https://semver.org/lang/es/). Nunca se documentan credenciales (usuarios, contraseñas, tokens, secrets) aquí, ni siquiera de datos de prueba locales.
 
-## Unreleased
+## [0.0.4] - 2026-12-24
+
+Incremento 4 (ver `docs/cierre-incremento-4.md` en el repo raíz).
 
 ### Added
 
+- **Avisos de variedad del plan** (T84; DA-72; RF-44). El editor muestra el aviso de receta repetida junto al ítem, el de opción idéntica al pie de la opción y el de pocas opciones al principio de la comida, en lectura y en edición. **Requiere** el backend con `mealId` en los hallazgos.
+- **Proponer una receta con IA** (T69; DA-70; RF-39). En la edición del borrador, cada comida suma "Proponer receta con IA" al lado de "Agregar opción", deshabilitado si la comida ya tiene el máximo de opciones.
+  - Abre un diálogo (`RecipeProposalDialog`) con la propuesta en un formulario editable, el aviso de que la generó la IA y sus hallazgos. "Incorporar al plan" la guarda y la suma como una opción nueva de la comida; el plan cambia al guardar el borrador. "Descartar" no guarda nada.
+  - "Guardar también en mi catálogo", sin marcar por defecto.
+  - Si un ingrediente está bloqueado para el paciente, el motivo se ve en el diálogo, que sigue abierto. Si la IA falla se puede reintentar, y con el límite alcanzado avisa cuándo volver.
+  - Los campos de la receta pasan a `RecipeFields`, que comparten el diálogo y el formulario de Recetas.
+- **Pruebas E2E en los PR** (T75; DA-69). `.github/workflows/e2e.yml` corre en cada PR las pruebas de extremo a extremo del repo raíz, con este repo en el commit del PR: login, ficha del paciente con su primera consulta, receta propia, bloqueo por una alergia nueva, y generar una propuesta, corregir su bloqueo, aprobar, crear un plan nuevo y exportar a PDF. Sin secrets y con el proveedor de IA simulado. No forma parte de `ci.yml`, así que el despliegue a staging no lo espera.
+- **Exportar el plan aprobado a PDF** (T64; DA-68, DA-54; RF-32, RF-50, RF-52).
+  - Botón "Exportar PDF", solo en un plan aprobado. Abre un diálogo (`ExportPlanDialog`) para incluir o no las recetas y el nombre de la nutricionista, y para elegir la estación u omitir la sección. Si una receta se modificó después de aprobar el plan, el diálogo la nombra.
+  - "Crear plan nuevo a partir de este" pasa a botón secundario.
+  - El cliente HTTP admite respuestas de archivo (`file: true`), con el nombre que manda el backend.
+
+- **HTTPS en el stack local** (T87). `VITE_API_URL` pasa a `https://api.local.nutria.com` en `.env.example`. Hay que actualizar el `.env` propio y recrear el contenedor.
+
+- **Categorías del objetivo con selección múltiple y estado fisiológico en la ficha del paciente** (T79, DA-64).
+  - Casillas en lugar del selector: Bajar de peso, Mantener el peso, Subir de peso, Aumentar masa muscular, Rendimiento deportivo, Mejorar hábitos u ordenar las comidas y Otro. El error de las de peso excluyentes se muestra en el campo.
+  - Sección "Estado fisiológico": Ninguno, Embarazo o Lactancia, con "Desde" y, en embarazo, la fecha probable de parto (obligatoria); en lactancia, "Hasta (opcional)". Las fechas se mandan solo con un estado elegido.
+  - El detalle del paciente muestra las categorías y el estado con su período.
+
+- **Aprobación del plan y planes nuevos a partir de un aprobado** (T63; DA-61; RF-42, RF-45, RF-48, RF-53).
+  - El editor suma "Aprobar". Con bloqueos queda deshabilitado y muestra el motivo junto al botón. Aprobar abre un diálogo (`ApprovePlanDialog`) que avisa que el plan aprobado no se puede modificar. Si al paciente le faltan datos clínicos, pide además la confirmación de RF-45 con una casilla obligatoria. Si el backend encuentra bloqueos al revalidar, el plan se vuelve a leer y se muestra el motivo.
+  - Un plan aprobado se muestra en lectura, con su fecha de aprobación y sin "Editar propuesta"; sus hallazgos son los del momento de la aprobación.
+  - "Crear plan nuevo a partir de este", solo en un aprobado (un borrador se edita), crea un borrador vinculado y lo abre. Cada plan muestra su versión y, si salió de otro, "Creado a partir de la versión N", con enlace. El aviso "Borrador generado con IA" queda solo en los borradores generados, no en los creados a partir de un aprobado.
+  - La pestaña Planes muestra la versión, el estado, el origen y la fecha de aprobación de cada plan, y marca como "Vigente" el último aprobado. Antes de la tabla, un recuadro destaca el plan vigente (versión, fecha de aprobación y "Ver plan vigente"); si ninguno está aprobado, avisa que no hay plan vigente. Deja de mostrar la fecha de última modificación.
+
+- **Aviso de propuesta sin bibliografía** (T50, DA-55, punto 5). El plan avisa "Generado sin bibliografía" cuando la búsqueda en la bibliografía falló, y que no hubo fragmentos que aplicaran cuando no encontró ninguno (`RetrievalNotice`).
+  - Las citas del plan (obra, página y oraciones) no se muestran: quedan como traza en el backend. El `PUT` manda siempre `citationIds` con todas las vigentes, así editar el plan no quita ninguna.
+- **Aviso del límite de generaciones** (T73, DA-53). Si el nutricionista superó su límite de generaciones de planes, la pestaña Planes avisa en cuántos minutos puede volver a generar y no ofrece "Reintentar".
 - **Categoría del objetivo en la ficha del paciente** (T61, DA-49): "Bajar de peso", "Otro" o "Sin dato", junto al objetivo en texto libre. Se ve también en el detalle del paciente.
 - **Equipamiento y minutos por día en la ficha del paciente** (T62, DA-48): "¿Tiene horno?", "¿Tiene anafe o cocina?" y "¿Tiene microondas?" (Sin dato, Sí o No) y "Minutos por día para cocinar", en Contexto de cocina, además del texto. Un "No" saca de la generación y del buscador de recetas las que usan ese equipo. Errores por campo.
 
@@ -16,9 +46,18 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.0.0/) y 
 - Textos más breves en generación y revisión de propuestas, formularios y catálogos. Se retira la promesa de duración de la generación y se conservan el origen de IA, la revisión profesional, los avisos clínicos y las instrucciones de recuperación. Sin cambios de flujos, validaciones ni contratos.
 - `PasswordResetForm` usa únicamente el estado compartido del padre, como todos sus consumidores actuales, para conservar borradores y errores entre móvil y escritorio.
 
+### Fixed
+
+- **Fechas del estado fisiológico en la ficha del paciente** (T85). "Desde", "Hasta" y la fecha probable de parto se controlan antes de guardar, como la fecha de nacimiento: una fecha incompleta, inexistente o, en "Desde", futura muestra su error en el campo, en formato DD/MM/AAAA, sin llamar al backend. Antes, una fecha a medio escribir volvía del backend con un mensaje que pedía AAAA-MM-DD.
+
 ### Removed
 
 - Aviso de entorno de prueba (`EnvironmentBanner`) y la variable `VITE_ENV_LABEL`. El aviso fijo tapaba contenido y su reserva de altura dejaba un salto al final de cada pantalla. La regla de usar solo datos ficticios en staging (RNF-08) se recuerda al dar cada cuenta (README de `nutria-backend`, sección "Staging"). `docs/responsive.md` deja de revisar el banner.
+
+### Security
+
+- `parse5` 8.1.1 (lo trae `jsdom`, solo en desarrollo), por GHSA-wp8c-jm64-5g84 (T64).
+- `vite` pasa de 8.3.5 a 8.4.4 (T85), por un advisory crítico de ejecución remota de código en el servidor de desarrollo expuesto a la red (GHSA-p4f5-76q4-ffq7), que cortaba `npm audit --audit-level=high` en la CI. Dentro de su rango: solo cambia el lockfile.
 
 ## [0.0.3] - 2026-11-01
 

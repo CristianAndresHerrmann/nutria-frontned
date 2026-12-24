@@ -3,7 +3,14 @@ import { useNavigate, useParams } from 'react-router-dom';
 import { createPatient, getPatient, updatePatient } from '../api/patients';
 import { completeDateValueError, dateValueError, isMinorFromDateInput, todayInputValue } from '../utils/date';
 import { useFormErrors } from '../hooks/useFormErrors';
-import { EMPTY_FORM, GOAL_CATEGORY_LABELS, formToPayload, patientToForm } from './patientFormMapping';
+import {
+  EMPTY_FORM,
+  GOAL_CATEGORY_LABELS,
+  PHYSIOLOGICAL_STATE_LABELS,
+  formToPayload,
+  patientToForm,
+  toggleGoalCategory,
+} from './patientFormMapping';
 import { CLINICAL_SECTIONS } from './patientClinicalFields';
 import SectionCard from '../components/SectionCard';
 import FormField, { inputClass } from '../components/FormField';
@@ -57,11 +64,34 @@ function PatientForm() {
   const isMinor = isMinorFromDateInput(form.birthDate);
   const birthDateRange = { max: todayInputValue() };
   const birthDateError = fieldErrors.birthDate || completeDateValueError(form.birthDate, birthDateRange);
+  const stateSinceRange = { max: todayInputValue() };
+  const stateSinceError =
+    fieldErrors.physiologicalStateSince || completeDateValueError(form.physiologicalStateSince, stateSinceRange);
+  const stateUntilError = fieldErrors.physiologicalStateUntil || completeDateValueError(form.physiologicalStateUntil);
 
-  function updateBirthDate(value) {
-    updateField('birthDate', value);
+  function updateDate(field, value) {
+    updateField(field, value);
     // El error del último intento de guardado ya no aplica a la fecha nueva.
-    clearField('birthDate');
+    clearField(field);
+  }
+
+  function updatePhysiologicalState(value) {
+    updateField('physiologicalState', value);
+    // Sus fechas se ocultan o cambian de significado: un error anterior ya no aplica.
+    clearField('physiologicalState');
+    clearField('physiologicalStateSince');
+    clearField('physiologicalStateUntil');
+  }
+
+  // Las fechas del estado se controlan solo con un estado elegido: sin él están
+  // ocultas y no se mandan.
+  function localDateErrors() {
+    const errors = { birthDate: dateValueError(form.birthDate, birthDateRange) };
+    if (form.physiologicalState) {
+      errors.physiologicalStateSince = dateValueError(form.physiologicalStateSince, stateSinceRange);
+      errors.physiologicalStateUntil = dateValueError(form.physiologicalStateUntil);
+    }
+    return errors;
   }
 
   async function handleSubmit(event) {
@@ -70,9 +100,9 @@ function PatientForm() {
 
     // Una fecha inexistente (30/02), incompleta o futura se advierte en su campo
     // y no se manda: el backend la rechazaría igual, pero no hace falta el viaje.
-    const localBirthDateError = dateValueError(form.birthDate, birthDateRange);
-    if (localBirthDateError) {
-      showFieldErrors({ birthDate: localBirthDateError });
+    const dateErrors = localDateErrors();
+    if (Object.values(dateErrors).some(Boolean)) {
+      showFieldErrors(dateErrors);
       return;
     }
 
@@ -150,7 +180,7 @@ function PatientForm() {
                 value={form.birthDate}
                 max={birthDateRange.max}
                 invalid={Boolean(birthDateError)}
-                onChange={updateBirthDate}
+                onChange={(value) => updateDate('birthDate', value)}
               />
             </FormField>
 
@@ -199,22 +229,6 @@ function PatientForm() {
               />
             </FormField>
 
-            <FormField label="Categoría del objetivo" error={fieldErrors.goalCategory}>
-              <select
-                className={inputClass}
-                value={form.goalCategory}
-                aria-invalid={Boolean(fieldErrors.goalCategory)}
-                onChange={(event) => updateField('goalCategory', event.target.value)}
-              >
-                <option value="">Sin dato</option>
-                {Object.entries(GOAL_CATEGORY_LABELS).map(([value, label]) => (
-                  <option key={value} value={value}>
-                    {label}
-                  </option>
-                ))}
-              </select>
-            </FormField>
-
             <FormField label="Peso en el que se sentía cómoda/o" error={fieldErrors.referenceWeight}>
               <input
                 type="number"
@@ -225,6 +239,71 @@ function PatientForm() {
                 onChange={(event) => updateField('referenceWeight', event.target.value)}
               />
             </FormField>
+
+            <fieldset className="flex min-w-0 flex-col gap-2 sm:col-span-2">
+              <legend className="mb-2 text-sm font-medium text-ink">Categorías del objetivo</legend>
+              <div className="grid grid-cols-1 gap-x-6 gap-y-2 sm:grid-cols-2">
+                {Object.entries(GOAL_CATEGORY_LABELS).map(([value, label]) => (
+                  <label key={value} className="flex items-center gap-2 text-sm text-ink">
+                    <input
+                      type="checkbox"
+                      checked={form.goalCategories.includes(value)}
+                      aria-invalid={Boolean(fieldErrors.goalCategories)}
+                      onChange={(event) =>
+                        updateField('goalCategories', toggleGoalCategory(form.goalCategories, value, event.target.checked))
+                      }
+                    />
+                    <span>{label}</span>
+                  </label>
+                ))}
+              </div>
+              {fieldErrors.goalCategories && <span className="text-note text-danger">{fieldErrors.goalCategories}</span>}
+            </fieldset>
+          </div>
+        </SectionCard>
+
+        <SectionCard title="Estado fisiológico" subtitle="Embarazo o lactancia, si corresponde.">
+          <div className={FORM_GRID}>
+            <FormField label="Estado" error={fieldErrors.physiologicalState}>
+              <select
+                className={inputClass}
+                value={form.physiologicalState}
+                aria-invalid={Boolean(fieldErrors.physiologicalState)}
+                onChange={(event) => updatePhysiologicalState(event.target.value)}
+              >
+                <option value="">Ninguno</option>
+                {Object.entries(PHYSIOLOGICAL_STATE_LABELS).map(([value, label]) => (
+                  <option key={value} value={value}>
+                    {label}
+                  </option>
+                ))}
+              </select>
+            </FormField>
+
+            {form.physiologicalState && (
+              <FormField label="Desde" required error={stateSinceError}>
+                <DateInput
+                  value={form.physiologicalStateSince}
+                  max={stateSinceRange.max}
+                  invalid={Boolean(stateSinceError)}
+                  onChange={(value) => updateDate('physiologicalStateSince', value)}
+                />
+              </FormField>
+            )}
+
+            {form.physiologicalState && (
+              <FormField
+                label={form.physiologicalState === 'pregnancy' ? 'Fecha probable de parto' : 'Hasta (opcional)'}
+                required={form.physiologicalState === 'pregnancy'}
+                error={stateUntilError}
+              >
+                <DateInput
+                  value={form.physiologicalStateUntil}
+                  invalid={Boolean(stateUntilError)}
+                  onChange={(value) => updateDate('physiologicalStateUntil', value)}
+                />
+              </FormField>
+            )}
           </div>
         </SectionCard>
 

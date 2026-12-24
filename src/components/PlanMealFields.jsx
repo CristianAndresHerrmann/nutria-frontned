@@ -7,6 +7,7 @@ import {
   SHORT_TEXT_MAX_LENGTH,
   addItem,
   addOption,
+  itemFromRecipe,
   removeItem,
   removeOption,
   replaceItem,
@@ -17,6 +18,7 @@ import Badge from './Badge';
 import FindingList from './FindingList';
 import FormField, { inputClass } from './FormField';
 import PlanItemPicker from './PlanItemPicker';
+import RecipeProposalDialog from './RecipeProposalDialog';
 import SectionCard from './SectionCard';
 
 const LINK_BUTTON = 'text-body-sm font-medium text-primary hover:underline disabled:opacity-40 disabled:no-underline';
@@ -56,9 +58,11 @@ function ItemRow({ item, findings, picker, onReplace, onRemove }) {
 // versión guardada y se ubican por el id del servidor: un ítem o una opción
 // nuevos no tienen hallazgos hasta guardar. `onChange` recibe una función que
 // transforma el formulario completo.
-function PlanMealFields({ meal, findings, patientId, onChange }) {
+function PlanMealFields({ meal, findings, patientId, planId, onChange }) {
   // El selector abierto: { optionKey, itemKey }, con itemKey null para agregar.
   const [picking, setPicking] = useState(null);
+  // Si está abierto el diálogo que propone una receta con IA para esta comida (T69).
+  const [proposing, setProposing] = useState(false);
   const { mealType } = meal;
   const label = mealTypeLabel(mealType);
 
@@ -68,6 +72,13 @@ function PlanMealFields({ meal, findings, patientId, onChange }) {
       itemKey ? replaceItem(form, mealType, optionKey, itemKey, item) : addItem(form, mealType, optionKey, item),
     );
     setPicking(null);
+  }
+
+  // La receta ya quedó guardada: entra al borrador como una opción nueva de la comida, y el
+  // plan cambia recién al guardarlo.
+  function addProposedRecipe(recipe) {
+    onChange((form) => addOption(form, mealType, [itemFromRecipe(recipe)]));
+    setProposing(false);
   }
 
   function pickerFor(optionKey, itemKey, title) {
@@ -101,6 +112,8 @@ function PlanMealFields({ meal, findings, patientId, onChange }) {
             onChange={(event) => onChange((form) => setInstructions(form, mealType, event.target.value))}
           />
         </FormField>
+
+        <FindingList findings={findings.byMeal.get(meal.id)} />
 
         {meal.options.length === 0 && <p className="text-sm text-muted">Sin opciones</p>}
 
@@ -162,7 +175,7 @@ function PlanMealFields({ meal, findings, patientId, onChange }) {
           );
         })}
 
-        <div>
+        <div className="flex flex-wrap gap-x-5 gap-y-2">
           <button
             type="button"
             className={LINK_BUTTON}
@@ -171,8 +184,27 @@ function PlanMealFields({ meal, findings, patientId, onChange }) {
           >
             Agregar opción
           </button>
+          <button
+            type="button"
+            className={LINK_BUTTON}
+            onClick={() => setProposing(true)}
+            disabled={meal.options.length >= MAX_OPTIONS}
+            aria-label={`Proponer receta con IA para ${label.toLowerCase()}`}
+          >
+            Proponer receta con IA
+          </button>
         </div>
       </div>
+
+      {proposing && (
+        <RecipeProposalDialog
+          patientId={patientId}
+          planId={planId}
+          mealType={mealType}
+          onAdded={addProposedRecipe}
+          onClose={() => setProposing(false)}
+        />
+      )}
     </SectionCard>
   );
 }

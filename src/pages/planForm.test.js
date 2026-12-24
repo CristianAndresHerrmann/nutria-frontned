@@ -89,9 +89,31 @@ describe('planToForm y formToPayload', () => {
   it('conserva el id del servidor para ubicar los hallazgos guardados', () => {
     const form = planToForm(plan);
 
+    expect(form.meals[0].id).toBe('m1');
     expect(option(form).id).toBe('o1');
     expect(option(form).items.map(({ id }) => id)).toEqual(['i1', 'i2', 'i3', 'i4']);
     expect(new Set(option(form).items.map(({ key }) => key)).size).toBe(4);
+  });
+});
+
+describe('citas que se conservan (T50)', () => {
+  const withCitations = {
+    ...plan,
+    citations: [
+      { id: 'c1', field: 'situationalDiagnosis' },
+      { id: 'c2', field: 'contextualRecommendations' },
+    ],
+  };
+
+  it('manda siempre todas las citas vigentes, y una lista vacía si el plan no tiene', () => {
+    expect(formToPayload(planToForm(withCitations)).citationIds).toEqual(['c1', 'c2']);
+    expect(formToPayload(planToForm(plan)).citationIds).toEqual([]);
+  });
+
+  it('editar un texto conserva las citas', () => {
+    const edited = setText(planToForm(withCitations), 'situationalDiagnosis', 'Otro diagnóstico');
+
+    expect(formToPayload(edited).citationIds).toEqual(['c1', 'c2']);
   });
 });
 

@@ -1,10 +1,47 @@
 // Mapeos de la API de planes (T39) a lo que muestra la pantalla. Los valores
 // de los enums son los del backend.
 
-const STATUS_LABELS = { draft: 'Borrador' };
+const STATUS_LABELS = { draft: 'Borrador', approved: 'Aprobado' };
+const STATUS_TONES = { approved: 'mint' };
 
 export function planStatusLabel(status) {
   return STATUS_LABELS[status] || status;
+}
+
+export function planStatusTone(status) {
+  return STATUS_TONES[status] || 'neutral';
+}
+
+export function isApproved(plan) {
+  return plan.status === 'approved';
+}
+
+// T63: la revalidación de la aprobación encontró bloqueos. El backend ya los
+// guardó en el borrador, así que hay que volver a leerlo para mostrarlos.
+export function isBlockingFindingsError(err) {
+  return err?.code === 'PLAN_HAS_BLOCKING_FINDINGS';
+}
+
+// Un 409 por el que el plan que se muestra quedó desactualizado: ya estaba
+// aprobado o se editó mientras se aprobaba.
+export function isStalePlanError(err) {
+  return err?.code === 'PLAN_APPROVED' || err?.code === 'PLAN_CHANGED';
+}
+
+// Las recetas del plan, sin repetir (T64).
+function planRecipes(plan) {
+  const items = plan.meals.flatMap((meal) => meal.options.flatMap((option) => option.items));
+  return [...new Map(items.filter(({ recipe }) => recipe).map(({ recipe }) => [recipe.id, recipe])).values()];
+}
+
+export function hasRecipes(plan) {
+  return planRecipes(plan).length > 0;
+}
+
+// El plan no copia las recetas: las que cambiaron después de aprobarlo no son las
+// que revisó el profesional.
+export function recipesChangedSinceApproval(plan) {
+  return planRecipes(plan).filter(({ updatedAt }) => new Date(updatedAt) > new Date(plan.approvedAt));
 }
 
 // Texto de un ítem según su tipo y la etiqueta que lo acompaña. Un ítem no
@@ -40,18 +77,21 @@ export function severityBadge(severity) {
 }
 
 // Ubica cada hallazgo donde se muestra: junto a su ítem, al pie de su opción
-// (composición) o arriba de todo si no apunta a ninguno. Conserva el orden del
+// (composición, opción idéntica), al principio de su comida (pocas opciones) o
+// arriba de todo si no apunta a ninguno. Conserva el orden del
 // backend dentro de cada grupo.
 export function groupFindings(findings) {
   const byItem = new Map();
   const byOption = new Map();
+  const byMeal = new Map();
   const general = [];
   for (const finding of findings) {
     if (finding.optionItemId) push(byItem, finding.optionItemId, finding);
     else if (finding.optionId) push(byOption, finding.optionId, finding);
+    else if (finding.mealId) push(byMeal, finding.mealId, finding);
     else general.push(finding);
   }
-  return { byItem, byOption, general };
+  return { byItem, byOption, byMeal, general };
 }
 
 function push(map, key, value) {
@@ -97,20 +137,50 @@ export function editableRecommendationSections(plan) {
 }
 
 const IA_TIMEOUT_REASONS = ['timeout', 'provider_timeout'];
-const NOT_CREATED = 'No se creó ningún plan. Podés reintentar.';
+
+// Lo que cambia en los mensajes según lo que se generó: un plan (T39) o una receta
+// para el borrador (T69).
+const GENERATED = {
+  plan: {
+    plural: 'planes',
+    notCreated: 'No se creó ningún plan. Podés reintentar.',
+    clientTimeout:
+      'No se recibió respuesta a tiempo. La propuesta pudo haberse generado: revisá el listado antes de reintentar.',
+  },
+  recipe: {
+    plural: 'recetas',
+    notCreated: 'No se creó ninguna receta. Podés reintentar.',
+    clientTimeout: 'No se recibió respuesta a tiempo. No se creó ninguna receta. Podés reintentar.',
+  },
+};
 
 // Mensaje del error de generación (RNF-02). Un 503 IA_UNAVAILABLE garantiza
-// que no se guardó nada (DA-31). Un timeout del cliente no: el backend pudo
-// terminar después, así que se pide revisar el listado antes de reintentar.
-export function generationErrorMessage(err) {
+// que no se guardó nada (DA-31). Un timeout del cliente, en un plan, no: el backend
+// pudo terminar después, así que se pide revisar el listado antes de reintentar.
+// Proponer una receta nunca la guarda.
+// El límite de generaciones por nutricionista (DA-53): reintentar enseguida
+// vuelve a responder 429, así que no se ofrece el botón.
+export function isGenerationRateLimited(err) {
+  return err?.code === 'GENERATION_RATE_LIMITED';
+}
+
+function rateLimitedMessage(err, { plural }) {
+  const seconds = err.details?.retryAfterSeconds;
+  if (!Number.isFinite(seconds) || seconds <= 0) return err.message;
+  const minutes = Math.ceil(seconds / 60);
+  const wait = minutes === 1 ? '1 minuto' : `${minutes} minutos`;
+  return `Alcanzaste el límite de generaciones de ${plural}. Podés volver a generar en ${wait}.`;
+}
+
+export function generationErrorMessage(err, kind = 'plan') {
+  const texts = GENERATED[kind];
+  if (isGenerationRateLimited(err)) return rateLimitedMessage(err, texts);
   if (err.code === 'IA_UNAVAILABLE') {
     const reason = err.details?.reason;
-    if (IA_TIMEOUT_REASONS.includes(reason)) return `La generación tardó demasiado. ${NOT_CREATED}`;
-    if (reason === 'invalid_output') return `La propuesta no tenía un formato válido. ${NOT_CREATED}`;
-    return `${err.message}. ${NOT_CREATED}`;
+    if (IA_TIMEOUT_REASONS.includes(reason)) return `La generación tardó demasiado. ${texts.notCreated}`;
+    if (reason === 'invalid_output') return `La propuesta no tenía un formato válido. ${texts.notCreated}`;
+    return `${err.message}. ${texts.notCreated}`;
   }
-  if (err.code === 'TIMEOUT') {
-    return 'No se recibió respuesta a tiempo. La propuesta pudo haberse generado: revisá el listado antes de reintentar.';
-  }
+  if (err.code === 'TIMEOUT') return texts.clientTimeout;
   return err.message;
 }
