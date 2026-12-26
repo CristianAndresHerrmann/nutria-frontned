@@ -233,6 +233,66 @@ describe('vista de la propuesta (T39)', () => {
     expectAboveOptions();
   });
 
+  it('el resumen dice dónde está cada hallazgo y lleva a su opción, en lectura y en edición (T100)', async () => {
+    const places = () => [...container.querySelectorAll('ul[aria-label$="dónde está"]')].map((el) => [el.getAttribute('aria-label'), el.textContent]);
+    const expected = [['Bloqueante: dónde está', 'Desayuno, opción 1'], ['Advertencia: dónde está', 'Desayuno, opción 1']];
+
+    await render();
+    expect(places()).toEqual(expected);
+    await click('Desayuno, opción 1');
+    expect(document.activeElement).toBe(container.querySelector('article'));
+
+    await click('Editar propuesta');
+    expect(places()).toEqual(expected);
+    await click('Desayuno, opción 1');
+    expect(document.activeElement).toBe(container.querySelector('article'));
+    // Al salir deja de ser enfocable: un clic en la opción no la marca.
+    await act(async () => document.activeElement.blur());
+    expect(container.querySelector('article').hasAttribute('tabindex')).toBe(false);
+  });
+
+  it('un bloqueo sigue en el resumen al quitar su opción sin guardar (T100)', async () => {
+    vi.stubGlobal('confirm', vi.fn(() => true));
+    await renderEditing();
+    await click('Quitar opción');
+
+    expect(container.querySelector('ul[aria-label="Bloqueante: dónde está"]').textContent).toBe('Desayuno, opción quitada');
+    expect(hasButton('Desayuno, opción 1')).toBe(false);
+    expect(container.textContent).toContain('1 bloqueante');
+  });
+
+  it('los accesos llevan a cada comida, y los textos siguen antes (T100)', async () => {
+    getPlan.mockResolvedValue({ ...plan, meals: [...plan.meals, { id: 'm2', planId: 'plan-1', mealType: 'dinner', instructions: null, options: [] }] });
+    await render();
+
+    const nav = container.querySelector('nav[aria-label="Ir a una comida"]');
+    expect([...nav.querySelectorAll('button')].map((el) => el.textContent)).toEqual(['Desayuno', 'Cena']);
+    await click('Cena');
+    expect(document.activeElement.querySelector('h2').textContent).toBe('Cena');
+    expect([...container.querySelectorAll('h2')].map((el) => el.textContent)).toEqual([
+      'Hallazgos', 'Presentación', 'Recomendaciones', 'Desayuno', 'Cena',
+    ]);
+  });
+
+  it('cada hallazgo se lee completo una sola vez y sin nada plegado; el que no apunta a una comida, en el resumen (T100)', async () => {
+    const general = { id: 'f4', planId: 'plan-1', mealId: null, optionId: null, optionItemId: null, type: 'other', severity: 'warning', message: 'Aviso general ficticio' };
+    const findings = [...plan.findings, general];
+    getPlan.mockResolvedValue({ ...plan, findings });
+    const expectVisible = () => {
+      expect(container.querySelector('details, [hidden]')).toBeNull();
+      for (const { message } of findings) {
+        expect([...container.querySelectorAll('span')].filter((el) => el.textContent === message), message).toHaveLength(1);
+      }
+      expect(closest('Aviso general ficticio', 'section').querySelector('h2').textContent).toBe('Hallazgos');
+      expect(container.textContent).toContain('2 advertencias');
+    };
+
+    await render();
+    expectVisible();
+    await click('Editar propuesta');
+    expectVisible();
+  });
+
   it('explica cómo resolver un bloqueo solo si hay bloqueos; las advertencias siguen a la vista (T104)', async () => {
     const hint = 'Para resolver un bloqueo, corregí la propuesta';
     await render();

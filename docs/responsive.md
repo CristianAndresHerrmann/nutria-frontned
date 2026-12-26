@@ -79,6 +79,29 @@ sin desborde horizontal en Inicio, Pacientes, ficha, plan, Recetas, Cuentas y Ca
 del administrador. El contenido queda centrado en todas las rutas, en 390, 1024, 1366 y
 1920 px. No reemplaza al recorrido completo de la matriz de abajo.
 
+### Pantalla del plan (T100)
+
+**Orden (decisión adoptada):** los textos van antes que las comidas, y a cada comida se llega con los accesos de
+"Ir a", que se ven sin desplazarse a 1366×768.
+
+**Columnas:** las opciones van de a una en el celular; en lectura, dos desde `md` y tres desde `xl`; en edición, dos
+desde `xl`, porque cada una suma campos, acciones y el buscador de alimentos.
+
+Medido el 26/12/2026 con Playwright (Chromium), ventana de 768 px de alto, sobre el mismo plan ficticio: 4 comidas
+con 3 opciones, 3 bloqueos y 7 advertencias.
+
+| Ancho | Vista | Antes | Después | Relación |
+| --- | --- | --- | --- | --- |
+| 1366 px | Lectura | 5094 px | 2535 px | 50 % |
+| 1366 px | Edición | 7049 px | 4175 px | 59 % |
+
+La edición no baja a la mitad: con dos columnas, la tercera opción pasa a otra fila, y cada opción lleva su campo de
+descripción y sus acciones. Tres columnas dejaban unos 315 px por opción, poco para esos controles.
+
+Comprobado en el mismo recorrido, en 360, 390, 768, 1024, 1280, 1366 y 1440 px: sin desborde horizontal, en lectura
+y en edición. En 390, 1280 y 1366 px, además: los enlaces dejan la opción o la comida debajo del header, y el buscador
+de alimentos se usa dentro de su columna.
+
 ## Preparación del recorrido manual
 
 Usar exclusivamente cuentas y pacientes ficticios. Preparar un paciente menor
@@ -123,7 +146,7 @@ Las casillas quedan deliberadamente sin marcar hasta la revisión en navegador.
 | Ficha — Consultas | Historial y badges; nueva consulta; fecha/tipo; agregar/quitar hábitos y mediciones; unidades y errores. | ☐ | ☐ | ☐ | ☐ | ☐ | ☐ |
 | Ficha — Mediciones | Aviso con "Ir a Consultas"; antropometría y laboratorio: fecha, tipo/detalle, valor, unidad e IMC; scroll táctil y por teclado dentro de tabla. | ☐ | ☐ | ☐ | ☐ | ☐ | ☐ |
 | Ficha — Planes | Plan vigente primero, generar propuesta, aviso en curso, badge “Generando” en la pestaña, error con Reintentar, aviso “Ver propuesta” y listado/tarjetas con Ver. | ☐ | ☐ | ☐ | ☐ | ☐ | ☐ |
-| `/pacientes/:id/planes/:planId` | Leyenda de propuesta editable, aviso RF-45, resumen de hallazgos, textos largos, opciones e ítems con hallazgos y no reconocidos destacados. | ☐ | ☐ | ☐ | ☐ | ☐ | ☐ |
+| `/pacientes/:id/planes/:planId` | Leyenda de propuesta editable, aviso RF-45, resumen de hallazgos con sus enlaces, accesos a cada comida, textos largos, opciones e ítems con hallazgos y no reconocidos destacados. | ☐ | ☐ | ☐ | ☐ | ☐ | ☐ |
 | `/catalogos` | Redirección a alimentos; barra completa y pestaña activa. | ☐ | ☐ | ☐ | ☐ | ☐ | ☐ |
 | `/catalogos/alimentos` | Buscar, filtrar por grupo, categorías completas, contador, alta y paginación. | ☐ | ☐ | ☐ | ☐ | ☐ | ☐ |
 | `/catalogos/alimentos/nuevo` | Nombre/grupo, todas las categorías, errores y guardar/cancelar. | ☐ | ☐ | ☐ | ☐ | ☐ | ☐ |

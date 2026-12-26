@@ -1,3 +1,5 @@
+import { mealTypeLabel } from '../utils/recipeLabels';
+
 // Mapeos de la API de planes (T39) a lo que muestra la pantalla. Los valores
 // de los enums son los del backend.
 
@@ -104,6 +106,53 @@ export function findingCounts(findings) {
     blocking: findings.filter((finding) => finding.severity === 'blocking').length,
     warning: findings.filter((finding) => finding.severity === 'warning').length,
   };
+}
+
+// Ids de cada comida y de cada opción guardada en la página, para llegar desde los
+// accesos y desde el resumen de hallazgos (T100).
+export function mealPlaceId(mealType) {
+  return `comida-${mealType}`;
+}
+
+export function optionPlaceId(optionId) {
+  return `opcion-${optionId}`;
+}
+
+// Dónde está cada hallazgo, para el resumen (T100): por severidad, con los bloqueos
+// primero, y por comida u opción en el orden del plan. `savedMeals` son las comidas
+// de la versión guardada, a la que apuntan los hallazgos; `shownMeals`, las que se
+// ven (en edición, las del formulario), de donde sale el número de cada opción. Una
+// opción quitada sin guardar queda sin `targetId`: el hallazgo sigue vigente hasta
+// guardar. `count` cuenta todos los de la severidad, también los que no apuntan a
+// ninguna comida.
+export function findingPlaces(findings, savedMeals, shownMeals) {
+  const { byItem, byOption, byMeal } = groupFindings(findings);
+  const places = [];
+  for (const meal of savedMeals) {
+    const label = mealTypeLabel(meal.mealType);
+    const shownOptions = shownMeals.find(({ mealType }) => mealType === meal.mealType)?.options ?? [];
+    const options = meal.options.map((option) => {
+      const position = shownOptions.findIndex(({ id }) => id === option.id) + 1;
+      return {
+        key: option.id,
+        label: position ? `${label}, opción ${position}` : `${label}, opción quitada`,
+        targetId: position ? optionPlaceId(option.id) : null,
+        findings: [...(byOption.get(option.id) ?? []), ...option.items.flatMap(({ id }) => byItem.get(id) ?? [])],
+      };
+    });
+    places.push({ key: meal.id, label, targetId: mealPlaceId(meal.mealType), findings: byMeal.get(meal.id) ?? [] }, ...options);
+  }
+
+  const severities = [...new Set(['blocking', 'warning', ...findings.map(({ severity }) => severity)])];
+  return severities.map((severity) => ({
+    severity,
+    count: findings.filter((finding) => finding.severity === severity).length,
+    places: places
+      .map(({ key, label, targetId, findings: own }) => ({
+        key, label, targetId, count: own.filter((finding) => finding.severity === severity).length,
+      }))
+      .filter(({ count }) => count > 0),
+  }));
 }
 
 export const TEXT_SECTIONS = [
