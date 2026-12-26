@@ -15,6 +15,13 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.0.0/) y 
 
 ### Changed
 
+- **Pantalla Cuentas del administrador más clara y adaptada a cada ancho** (T90; RNF-04).
+  - Nombre, estado y correo van juntos, y las dos acciones de cada cuenta, en una sola línea desde 768 px. Antes las columnas medían todas lo mismo y cortaban el correo.
+  - Búsqueda por nombre o correo, sin distinguir tildes.
+  - La contraseña inicial y la nueva se pueden ver mientras se escriben, como en el login.
+  - El resultado de cada acción queda a la vista aunque la cuenta esté más abajo en la lista, y se puede cerrar.
+  - Al abrir un formulario, el foco va a su primer campo. En el alta, el error de un campo se borra al corregirlo.
+  - `PasswordInput` es el campo de contraseña del login y de las cuentas. `DataTable` acepta `headClassName` para el ancho de una columna; las demás tablas no cambian.
 - **Pantalla del plan más corta** (T100; RNF-04, RNF-10; RF-40, RF-43). Un plan de 12 opciones pasa de 6,6 a 3,3 pantallas en PC (1366×768) en lectura, y de 9,2 a 5,4 en edición.
   - El resumen de hallazgos dice en qué comida y opción está cada uno, con un enlace que lleva ahí. El mensaje sigue completo junto a su ítem, opción o comida.
   - "Ir a" lleva directo a cada comida. Los textos siguen antes que las comidas.

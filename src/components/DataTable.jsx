@@ -2,7 +2,8 @@ const TH = 'px-5 py-3 text-left text-xs font-bold tracking-[0.3px] text-muted up
 const TD = 'break-words px-5 py-3 text-body-sm';
 
 // Tabla de listados (DA-33). Cada columna define su encabezado y cómo se dibuja
-// la celda; `className` suma clases a la celda sin pisar las de la base.
+// la celda; `className` suma clases a la celda sin pisar las de la base, y
+// `headClassName`, al encabezado (el ancho de la columna: sin eso se reparten igual).
 // `hideHeader` deja el encabezado solo para lectores de pantalla (columna de
 // acciones). `renderExpanded` agrega, si devuelve algo, una fila completa debajo.
 // Los estados de carga, error y vacío los resuelve cada pantalla.
@@ -35,7 +36,7 @@ function DataTable({ columns, rows, rowKey, renderExpanded }) {
         <thead>
           <tr className="bg-neutral-soft/45">
             {columns.map((column) => (
-              <th key={column.key} className={TH}>
+              <th key={column.key} className={column.headClassName ? `${TH} ${column.headClassName}` : TH}>
                 {column.hideHeader ? <span className="sr-only">{column.header}</span> : column.header}
               </th>
             ))}
