@@ -15,6 +15,12 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.0.0/) y 
 
 ### Changed
 
+- **Pantalla del plan más corta** (T100; RNF-04, RNF-10; RF-40, RF-43). Un plan de 12 opciones pasa de 6,6 a 3,3 pantallas en PC (1366×768) en lectura, y de 9,2 a 5,4 en edición.
+  - El resumen de hallazgos dice en qué comida y opción está cada uno, con un enlace que lleva ahí. El mensaje sigue completo junto a su ítem, opción o comida.
+  - "Ir a" lleva directo a cada comida. Los textos siguen antes que las comidas.
+  - En PC, las opciones de una comida se ven lado a lado: tres en lectura y dos en edición.
+  - Un solo nivel de recuadro, el de la comida: los ítems son una lista simple.
+  - Diagnóstico, introducción y objetivos van en una sola tarjeta, "Presentación".
 - **Header y menú más simples** (T104; RNF-04), también para el administrador.
   - El nombre, el rol, el email completo y "Cerrar sesión" están en un solo lugar: el header desde 1024 px y el panel del menú en pantallas más chicas.
   - El header queda fijo y deja de repetir el título de la página. En el celular muestra el logo.

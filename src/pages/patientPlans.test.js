@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { ApiError } from '../api/client';
 import {
   findingCounts,
+  findingPlaces,
   generationErrorMessage,
   isGenerationRateLimited,
   groupFindings,
@@ -108,6 +109,60 @@ describe('groupFindings y findingCounts', () => {
   it('cuenta bloqueantes y advertencias', () => {
     expect(findingCounts(findings)).toEqual({ blocking: 2, warning: 3 });
     expect(findingCounts([])).toEqual({ blocking: 0, warning: 0 });
+  });
+});
+
+describe('findingPlaces (T100)', () => {
+  const option = (id, ...items) => ({ id, items: items.map((itemId) => ({ id: itemId })) });
+  const meals = [
+    { id: 'm1', mealType: 'breakfast', options: [option('o1', 'i1'), option('o2', 'i2', 'i3')] },
+    { id: 'm2', mealType: 'dinner', options: [option('o3', 'i4')] },
+  ];
+  const finding = (severity, target) => ({ severity, mealId: null, optionId: null, optionItemId: null, ...target });
+  const labels = (groups) => Object.fromEntries(groups.map(({ severity, places }) => [severity, places.map(({ label }) => label)]));
+
+  it('ubica cada hallazgo en su comida u opción, con los bloqueos primero y en el orden del plan', () => {
+    const groups = findingPlaces([
+      finding('warning', { optionId: 'o3' }),
+      finding('warning', { mealId: 'm1' }),
+      finding('blocking', { optionItemId: 'i4' }),
+      finding('blocking', { optionItemId: 'i3' }),
+    ], meals, meals);
+
+    expect(groups.map(({ severity, count }) => [severity, count])).toEqual([['blocking', 2], ['warning', 2]]);
+    expect(labels(groups)).toEqual({ blocking: ['Desayuno, opción 2', 'Cena, opción 1'], warning: ['Desayuno', 'Cena, opción 1'] });
+    expect(groups[0].places[0].targetId).toBe('opcion-o2');
+    expect(groups[1].places[0].targetId).toBe('comida-breakfast');
+  });
+
+  it('junta en un solo lugar los de la misma opción y severidad, con su cantidad', () => {
+    const [blocking, warning] = findingPlaces([
+      finding('blocking', { optionItemId: 'i2' }),
+      finding('blocking', { optionItemId: 'i3' }),
+      finding('warning', { optionId: 'o2' }),
+    ], meals, meals);
+
+    expect(blocking.places).toEqual([{ key: 'o2', label: 'Desayuno, opción 2', targetId: 'opcion-o2', count: 2 }]);
+    expect(warning.places[0].count).toBe(1);
+  });
+
+  it('en edición usa el número que se ve, y una opción quitada sigue en el resumen sin destino', () => {
+    const shown = [{ mealType: 'breakfast', options: [{ id: null }, { id: 'o2' }, { id: null }] }, { mealType: 'dinner', options: [] }];
+    const findings = [finding('blocking', { optionItemId: 'i1' }), finding('blocking', { optionItemId: 'i2' }), finding('blocking', { optionId: 'o3' })];
+    const [{ places }] = findingPlaces(findings, meals, shown);
+
+    expect(places.map(({ label, targetId }) => [label, targetId])).toEqual([
+      ['Desayuno, opción quitada', null],
+      ['Desayuno, opción 2', 'opcion-o2'],
+      ['Cena, opción quitada', null],
+    ]);
+  });
+
+  it('cuenta también los que no apuntan a ninguna comida y los de una severidad que no conoce', () => {
+    const groups = findingPlaces([finding('warning'), finding('info', { mealId: 'm2' })], meals, meals);
+    expect(groups.map(({ severity, count, places }) => [severity, count, places.length])).toEqual([
+      ['blocking', 0, 0], ['warning', 1, 0], ['info', 1, 1],
+    ]);
   });
 });
 
