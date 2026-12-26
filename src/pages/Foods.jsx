@@ -14,8 +14,8 @@ import searchIcon2 from '../assets/icons/search-2.svg';
 
 const SEARCH_DELAY_MS = 300;
 
-// Alimentos comunes más los propios del nutricionista. Solo lectura: el alta va
-// por su propia pantalla y no hay edición.
+// Alimentos comunes más los propios del nutricionista, distinguidos con un badge.
+// Solo lectura: el alta va por su propia pantalla y no hay edición.
 function Foods() {
   const navigate = useNavigate();
   const [groups, setGroups] = useState([]);
@@ -72,7 +72,17 @@ function Foods() {
   const pagination = usePagination(foods ?? [], { resetKey: `${debouncedSearch}|${groupId}` });
 
   const columns = [
-    { key: 'name', header: 'Alimento', className: 'font-semibold text-ink', cell: (food) => food.name },
+    {
+      key: 'name',
+      header: 'Alimento',
+      className: 'font-semibold text-ink',
+      cell: (food) => (
+        <span className="flex flex-wrap items-center gap-2">
+          <span className="min-w-0 max-w-full break-words">{food.name}</span>
+          <Badge tone={food.own ? 'mint' : 'neutral'}>{food.own ? 'Propio' : 'Común'}</Badge>
+        </span>
+      ),
+    },
     {
       key: 'group',
       header: 'Grupo',

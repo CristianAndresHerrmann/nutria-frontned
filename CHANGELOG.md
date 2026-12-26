@@ -2,6 +2,17 @@
 
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.0.0/) y [Semantic Versioning](https://semver.org/lang/es/). Nunca se documentan credenciales (usuarios, contraseñas, tokens, secrets) aquí, ni siquiera de datos de prueba locales.
 
+## [Unreleased]
+
+### Added
+
+- **Origen de cada alimento en Alimentos** (T105; RNF-04). Cada alimento muestra "Propio" o "Común", como en Recetas y Recomendaciones. **Requiere** el backend con `own` en los alimentos.
+
+### Fixed
+
+- **La búsqueda de Pacientes no distingue tildes y acepta nombre y apellido en cualquier orden** (T105; RNF-04). "sofia" y "perez sofia" encuentran a Sofía Pérez.
+- Con el backend de T105, buscar un alimento tampoco distingue tildes ("mani" encuentra "Maní") en el catálogo, las condiciones, los ingredientes, el editor del plan y el panel del administrador.
+
 ## [0.0.4] - 2026-12-24
 
 Incremento 4 (ver `docs/cierre-incremento-4.md` en el repo raíz).
