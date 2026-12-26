@@ -55,7 +55,7 @@ function PlanDetailContent({ patientId, planId }) {
   const { data: patient } = usePatientData(patientId, getPatient);
 
   const goBack = useCallback(
-    () => navigate(`/pacientes/${patientId}`, { state: { tab: 'Planes' } }),
+    () => navigate(`/pacientes/${patientId}?tab=planes`),
     [navigate, patientId],
   );
 
@@ -141,6 +141,9 @@ function PlanScreen({ initialPlan, patient, patientId, onBack, onOpenPlan }) {
     setPlan(updated);
     setForm(null);
     setNotice('Cambios guardados.');
+    // Se guarda desde el pie del formulario; el aviso, los hallazgos recalculados y
+    // "Aprobar" están arriba.
+    window.scrollTo({ top: 0 });
   }
 
   function openApproval() {
@@ -206,7 +209,7 @@ function PlanScreen({ initialPlan, patient, patientId, onBack, onOpenPlan }) {
 
       <div className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
         <div className="min-w-0 break-words">
-          <h1 className="text-2xl font-bold text-ink">{approved ? 'Plan alimentario' : 'Propuesta de plan alimentario'}</h1>
+          <h1 className="text-title font-bold text-ink">{approved ? 'Plan alimentario' : 'Propuesta de plan alimentario'}</h1>
           <p className="mt-1.5 flex flex-wrap items-center gap-2 text-sm text-muted">
             {patient && `${patient.firstName} ${patient.lastName} · `}
             <span>Versión {plan.version}</span>
@@ -312,7 +315,7 @@ function PlanScreen({ initialPlan, patient, patientId, onBack, onOpenPlan }) {
                 {counts.warning} {counts.warning === 1 ? 'advertencia' : 'advertencias'}
               </Badge>
             </p>
-            {plan.findings.length > 0 && !approved && (
+            {counts.blocking > 0 && !approved && (
               <p className="text-body-sm text-muted">
                 Para resolver un bloqueo, corregí la propuesta y guardá los cambios.
               </p>

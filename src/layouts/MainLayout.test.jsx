@@ -5,6 +5,7 @@ import { createRoot } from 'react-dom/client';
 import { createMemoryRouter, RouterProvider } from 'react-router-dom';
 import MainLayout from './MainLayout';
 import { useAuth } from '../context/AuthContext';
+import { useListFilters } from '../context/ListFiltersContext';
 
 vi.mock('../context/AuthContext', () => ({ useAuth: vi.fn() }));
 
@@ -42,10 +43,15 @@ afterEach(async () => {
   vi.unstubAllGlobals();
 });
 
+function Listado() {
+  const [{ search }, setFilters] = useListFilters('prueba', { search: '' });
+  return <button data-listado onClick={() => setFilters({ search: 'perez' })}>{`búsqueda:${search}`}</button>;
+}
+
 async function render(role = 'nutritionist') {
   useAuth.mockReturnValue({ logout, role, nutritionist: { name: 'Profesional Ficticia', email: 'profesional.ficticia@example.test' } });
   router = createMemoryRouter([
-    { element: <MainLayout />, children: [{ path: '*', element: <p>Contenido</p> }] },
+    { element: <MainLayout />, children: [{ path: '*', element: <Listado /> }] },
     { path: '/login', element: <p>Login</p> },
   ], { initialEntries: [role === 'admin' ? '/admin/cuentas' : '/'] });
   await act(async () => root.render(<RouterProvider router={router} />));
@@ -53,23 +59,66 @@ async function render(role = 'nutritionist') {
 
 const menuButton = () => container.querySelector('[aria-controls="mobile-navigation"]');
 const panel = () => container.querySelector('dialog');
+const logoutButtons = (node) => [...node.querySelectorAll('button')].filter((el) => el.textContent === 'Cerrar sesión');
 async function open() {
   menuButton().focus();
   await act(async () => menuButton().click());
 }
 
-describe('navegación móvil', () => {
-  it('ofrece la identidad completa en escritorio mediante un disclosure nativo', async () => {
+// Las dos variantes están en el DOM y CSS elige una: header desde lg, panel debajo.
+describe('identidad y cierre de sesión (T104)', () => {
+  it.each([['nutritionist', 'Nutricionista'], ['admin', 'Administrador']])(
+    'están completos una vez en el header y una en el panel, no en el sidebar: %s',
+    async (role, label) => {
+      await render(role);
+      const header = container.querySelector('header');
+      for (const node of [header, panel()]) {
+        for (const text of ['Profesional Ficticia', 'profesional.ficticia@example.test', label]) {
+          expect(node.textContent.split(text), text).toHaveLength(2);
+        }
+        expect(logoutButtons(node)).toHaveLength(1);
+      }
+      const sidebar = container.querySelector('aside');
+      expect(sidebar.textContent).not.toContain('Profesional Ficticia');
+      expect(logoutButtons(sidebar)).toHaveLength(0);
+
+      await act(async () => logoutButtons(header)[0].click());
+      expect(logout).toHaveBeenCalled();
+      expect(router.state.location.pathname).toBe('/login');
+    },
+  );
+
+  it('no antepone "Lic.", no repite el título de la página ni anuncia funciones futuras', async () => {
     await render();
-    const details = container.querySelector('aside details');
-    await act(async () => details.querySelector('summary').click());
-    expect(details.open).toBe(true);
-    expect(details.querySelector('div').textContent).toContain('Profesional Ficticia');
-    expect(details.querySelector('div').textContent).toContain('profesional.ficticia@example.test');
-    await act(async () => details.querySelector('summary').click());
-    expect(details.open).toBe(false);
+    expect(container.textContent).not.toContain('Lic.');
+    expect(container.querySelector('header').textContent).not.toContain('Inicio');
+    expect(container.textContent).not.toMatch(/Próximamente|Pronto/);
+  });
+});
+
+describe('filtros de los listados (T104)', () => {
+  const list = () => container.querySelector('[data-listado]');
+
+  it('se conservan al navegar y se borran desde los enlaces del menú', async () => {
+    await render();
+    await act(async () => list().click());
+    await act(async () => router.navigate('/otra'));
+    expect(list().textContent).toBe('búsqueda:perez');
+    await act(async () => container.querySelector('aside a[href="/pacientes"]').click());
+    expect(router.state.location.pathname).toBe('/pacientes');
+    expect(list().textContent).toBe('búsqueda:');
   });
 
+  it('se borran al cerrar la sesión', async () => {
+    await render();
+    await act(async () => list().click());
+    await act(async () => logoutButtons(container.querySelector('header'))[0].click());
+    await act(async () => router.navigate('/'));
+    expect(list().textContent).toBe('búsqueda:');
+  });
+});
+
+describe('navegación móvil', () => {
   it('abre con foco en el panel, anuncia el estado y restaura scroll y foco', async () => {
     document.body.style.overflow = 'auto';
     await render();
@@ -119,11 +168,9 @@ describe('navegación móvil', () => {
       expect(panel().querySelector('a[href="/pacientes"]')).toBeNull();
     } else {
       expect(panel().textContent).toContain('Nutricionista');
-      expect(panel().textContent).toContain('Próximamente');
       expect(panel().querySelectorAll('a')).toHaveLength(3);
-      expect(panel().textContent.match(/Pronto/g)).toHaveLength(2);
     }
-    await act(async () => panel().querySelector('[aria-label="Cerrar sesión"]').click());
+    await act(async () => logoutButtons(panel())[0].click());
     expect(logout).toHaveBeenCalled();
     expect(router.state.location.pathname).toBe('/login');
     expect(document.body.style.overflow).toBe('');

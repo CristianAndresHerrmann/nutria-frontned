@@ -150,6 +150,7 @@ function savedPlan(items, findings = []) {
 beforeEach(() => {
   vi.resetAllMocks();
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
+  vi.stubGlobal('scrollTo', vi.fn());
   getPlan.mockResolvedValue(plan);
   getPatient.mockResolvedValue(patient());
   container = document.createElement('div');
@@ -232,6 +233,21 @@ describe('vista de la propuesta (T39)', () => {
     expectAboveOptions();
   });
 
+  it('explica cómo resolver un bloqueo solo si hay bloqueos; las advertencias siguen a la vista (T104)', async () => {
+    const hint = 'Para resolver un bloqueo, corregí la propuesta';
+    await render();
+    expect(container.textContent).toContain(hint);
+
+    await act(async () => root.unmount());
+    router.dispose();
+    root = createRoot(container);
+    getPlan.mockResolvedValue({ ...plan, findings: plan.findings.filter(({ severity }) => severity === 'warning') });
+    await render();
+    expect(container.textContent).not.toContain(hint);
+    expect(container.textContent).toContain('1 advertencia');
+    expect(container.textContent).toContain('falta proteína');
+  });
+
   it('muestra el aviso de datos clínicos faltantes solo cuando corresponde (RF-45)', async () => {
     await render();
     expect(container.textContent).not.toContain('No hay patologías');
@@ -252,7 +268,7 @@ describe('vista de la propuesta (T39)', () => {
     const back = [...container.querySelectorAll('button')].find((node) => node.textContent === 'Volver a la ficha');
     await act(async () => back.click());
     expect(router.state.location.pathname).toBe('/pacientes/A');
-    expect(router.state.location.state).toEqual({ tab: 'Planes' });
+    expect(router.state.location.search).toBe('?tab=planes');
   });
 
   it('volver a la ficha desde la lectura no pide confirmación', async () => {
@@ -322,6 +338,8 @@ describe('edición del borrador (T40)', () => {
       citationIds: [],
     });
     expect(container.querySelector('[role="status"]').textContent).toBe('Cambios guardados.');
+    // El aviso y "Aprobar" están arriba; se guarda desde el pie (T104).
+    expect(window.scrollTo).toHaveBeenCalledWith({ top: 0 });
     expect(container.textContent).not.toContain('Hay cambios sin guardar');
     expect(container.textContent).toContain('0 bloqueantes');
     expect(container.querySelectorAll('input, textarea, select')).toHaveLength(0);

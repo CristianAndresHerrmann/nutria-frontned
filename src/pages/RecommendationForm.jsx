@@ -80,7 +80,7 @@ function RecommendationForm() {
   // muestra el form, para no pisarla con un objeto vacío.
   if (loadError) {
     return (
-      <div className="max-w-4xl">
+      <div className="mx-auto max-w-4xl">
         <p className="mb-4 text-sm text-danger" role="alert">
           {loadError}
         </p>
@@ -92,7 +92,7 @@ function RecommendationForm() {
   }
 
   return (
-    <div className="max-w-4xl">
+    <div className="mx-auto max-w-4xl">
       <BackButton onClick={() => navigate(LIST_PATH)}>Volver</BackButton>
 
       <div className="mb-6 flex flex-col items-start justify-between gap-4 sm:flex-row sm:items-end">

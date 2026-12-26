@@ -1,5 +1,4 @@
-import { useState } from 'react';
-import { useLocation, useNavigate, useParams } from 'react-router-dom';
+import { useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { getPatient } from '../api/patients';
 import { usePatientData } from '../hooks/usePatientData';
 import { usePlanGeneration } from '../hooks/usePlanGeneration';
@@ -22,7 +21,16 @@ import ScrollTabs from '../components/ScrollTabs';
 const CONSULTATIONS_TAB = 'Consultas';
 const MEASUREMENTS_TAB = 'Mediciones';
 const PLANS_TAB = 'Planes';
-const TABS = ['Resumen', CLINICAL_TAB, HABITS_TAB, CONSULTATIONS_TAB, MEASUREMENTS_TAB, PLANS_TAB];
+// Cada pestaña con su valor de `?tab=`. Resumen es la inicial y va sin parámetro.
+const TAB_PARAMS = {
+  Resumen: null,
+  [CLINICAL_TAB]: 'clinica',
+  [HABITS_TAB]: 'habitos',
+  [CONSULTATIONS_TAB]: 'consultas',
+  [MEASUREMENTS_TAB]: 'mediciones',
+  [PLANS_TAB]: 'planes',
+};
+const TABS = Object.keys(TAB_PARAMS);
 
 const FIELD_GRID = 'grid min-w-0 grid-cols-1 gap-4 sm:grid-cols-[repeat(auto-fit,minmax(180px,1fr))]';
 
@@ -81,9 +89,17 @@ function PatientDetailContent({ id }) {
   const navigate = useNavigate();
   const location = useLocation();
   const { data: patient, error, reload: refreshPatient } = usePatientData(id, getPatient);
-  // Volver desde la vista de un plan abre directamente la pestaña Planes.
-  const [activeTab, setActiveTab] = useState(() => (TABS.includes(location.state?.tab) ? location.state.tab : 'Resumen'));
+  // La pestaña vive en la URL: no se pierde al recargar, al volver desde un plan ni
+  // al iniciar sesión de nuevo. Un valor desconocido abre Resumen.
+  const [searchParams, setSearchParams] = useSearchParams();
+  const tabParam = searchParams.get('tab');
+  const activeTab = TABS.find((tab) => tabParam && TAB_PARAMS[tab] === tabParam) ?? 'Resumen';
   const generation = usePlanGeneration(id);
+
+  // Sin sumar al historial: "atrás" sale de la ficha en vez de recorrer pestañas.
+  function selectTab(tab) {
+    setSearchParams(TAB_PARAMS[tab] ? { tab: TAB_PARAMS[tab] } : {}, { replace: true });
+  }
 
   // Tras cambiar una condición: el aviso de datos clínicos faltantes (RF-45)
   // se calcula en el backend con las condiciones del paciente. Tras guardar una
@@ -91,9 +107,12 @@ function PatientDetailContent({ id }) {
   // sigue mostrando lo que ya tenía.
   if (error && !patient) {
     return (
-      <p className="text-sm text-danger" role="alert">
-        {error}
-      </p>
+      <div>
+        <BackButton onClick={() => navigate('/pacientes')}>Volver a pacientes</BackButton>
+        <p className="text-sm text-danger" role="alert">
+          {error}
+        </p>
+      </div>
     );
   }
 
@@ -111,7 +130,7 @@ function PatientDetailContent({ id }) {
         <div className="flex min-w-0 items-center gap-4">
           <Avatar size="lg">{initialsOf(patient)}</Avatar>
           <div className="min-w-0 break-words">
-            <h1 className="text-2xl font-bold text-ink">
+            <h1 className="text-title font-bold text-ink">
               {patient.firstName} {patient.lastName}
             </h1>
             <p className="mt-1.5 flex flex-wrap items-center gap-2 text-sm text-muted">
@@ -127,7 +146,7 @@ function PatientDetailContent({ id }) {
             <p className="mt-1 text-xs text-muted">Última actualización: {formatDateTime(patient.updatedAt)}</p>
           </div>
         </div>
-        <Button variant="secondary" onClick={() => navigate(`/pacientes/${id}/editar`)}>
+        <Button variant="secondary" onClick={() => navigate(`/pacientes/${id}/editar${location.search}`)}>
           Editar paciente
         </Button>
       </div>
@@ -143,7 +162,7 @@ function PatientDetailContent({ id }) {
             className={`shrink-0 whitespace-nowrap border-b-2 px-4 py-2.5 text-sm font-medium ${
               tab === activeTab ? 'border-primary text-primary' : 'border-transparent text-muted'
             }`}
-            onClick={() => setActiveTab(tab)}
+            onClick={() => selectTab(tab)}
           >
             {tab}
             {/* La generación sigue en curso aunque se cambie de pestaña (RNF-02). */}
@@ -201,7 +220,7 @@ function PatientDetailContent({ id }) {
 
       {activeTab === CONSULTATIONS_TAB && <PatientConsultations patientId={id} onChange={refreshPatient} />}
 
-      {activeTab === MEASUREMENTS_TAB && <PatientMeasurements patientId={id} />}
+      {activeTab === MEASUREMENTS_TAB && <PatientMeasurements patientId={id} onOpenConsultations={() => selectTab(CONSULTATIONS_TAB)} />}
 
       {activeTab === PLANS_TAB && <PatientPlans patientId={id} generation={generation} />}
     </div>

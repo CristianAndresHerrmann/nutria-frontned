@@ -6,10 +6,31 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.0.0/) y 
 
 ### Added
 
+- **La ficha recuerda la pestaña y los listados, la búsqueda** (T104; RNF-04).
+  - La pestaña activa de la ficha va en la URL (`?tab=`). No se pierde al recargar, con "atrás" del navegador ni al volver a iniciar sesión.
+  - Pacientes y Recetas conservan la búsqueda y los filtros al volver de una ficha o de una receta. Se borran al entrar desde el menú, al recargar y al cerrar sesión. No van a la URL, porque lo buscado puede ser el nombre de un paciente.
+- Inicio con error ofrece "Reintentar", y una ficha con error, "Volver a pacientes" (T104).
+- La pestaña Mediciones indica que se cargan desde una consulta, con un botón a Consultas (T104).
 - **Origen de cada alimento en Alimentos** (T105; RNF-04). Cada alimento muestra "Propio" o "Común", como en Recetas y Recomendaciones. **Requiere** el backend con `own` en los alimentos.
+
+### Changed
+
+- **Header y menú más simples** (T104; RNF-04), también para el administrador.
+  - El nombre, el rol, el email completo y "Cerrar sesión" están en un solo lugar: el header desde 1024 px y el panel del menú en pantallas más chicas.
+  - El header queda fijo y deja de repetir el título de la página. En el celular muestra el logo.
+  - Se quitan la sección "Próximamente" y el "Lic." antepuesto al nombre, que no es un dato cargado.
+- **Inicio y Pacientes** (T104). "Ver los N pacientes" en Pacientes recientes reemplaza a la tarjeta "Total de pacientes". Se quita el botón de tres puntos, que abría la ficha igual que el nombre.
+- **Pestaña Planes** (T104): con un plan vigente, ese plan va primero y "Generar propuesta" pasa a botón secundario.
+- Los formularios y el detalle de receta, que tienen un ancho máximo, quedan centrados y no pegados al menú (T104).
+- Recetas dice "Dada de baja" en lugar de "No disponible", como el resto de los catálogos (T104).
+- Un solo formato para las fechas con hora, "09/12/2026, 14:05", y un solo tamaño para los títulos de las pantallas (T104).
 
 ### Fixed
 
+- "Volver" y "Cancelar" de Editar paciente vuelven a la ficha y no al listado (T104).
+- El contador de Pacientes muestra los resultados de la búsqueda, no el total (T104).
+- Al guardar la edición de un plan, la vista sube hasta el aviso y "Aprobar"; antes quedaba al pie (T104).
+- "Para resolver un bloqueo…" se muestra solo si el plan tiene bloqueos (T104).
 - **La búsqueda de Pacientes no distingue tildes y acepta nombre y apellido en cualquier orden** (T105; RNF-04). "sofia" y "perez sofia" encuentran a Sofía Pérez.
 - Con el backend de T105, buscar un alimento tampoco distingue tildes ("mani" encuentra "Maní") en el catálogo, las condiciones, los ingredientes, el editor del plan y el panel del administrador.
 

@@ -72,7 +72,7 @@ function FoodForm() {
   // Sin grupos no se puede elegir dónde va el alimento.
   if (loadError) {
     return (
-      <div className="max-w-3xl">
+      <div className="mx-auto max-w-3xl">
         <p className="mb-4 text-sm text-danger" role="alert">
           {loadError}
         </p>
@@ -84,7 +84,7 @@ function FoodForm() {
   }
 
   return (
-    <div className="max-w-3xl">
+    <div className="mx-auto max-w-3xl">
       <BackButton onClick={() => navigate(LIST_PATH)}>Volver</BackButton>
 
       <div className="mb-6 flex flex-col items-start justify-between gap-4 sm:flex-row sm:items-end">

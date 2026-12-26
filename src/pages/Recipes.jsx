@@ -4,6 +4,7 @@ import { listRecipes, setRecipeAvailability } from '../api/recipes';
 import { MEAL_TYPES, mealTypeLabel } from '../utils/recipeLabels';
 import { filterRecipes } from '../utils/recipeSearch';
 import { usePagination } from '../hooks/usePagination';
+import { useListFilters } from '../context/ListFiltersContext';
 import Badge from '../components/Badge';
 import Button from '../components/Button';
 import DataTable from '../components/DataTable';
@@ -18,6 +19,7 @@ import searchIcon1 from '../assets/icons/search-1.svg';
 import searchIcon2 from '../assets/icons/search-2.svg';
 
 const RECIPES_PATH = '/catalogos/recetas';
+const RECIPE_FILTERS = { search: '', mealType: '', includeUnavailable: false };
 
 // Recetas básicas comunes y las del nutricionista (T21, T30). Por defecto solo
 // las disponibles; las dadas de baja se muestran a pedido, para poder
@@ -29,9 +31,7 @@ const RECIPES_PATH = '/catalogos/recetas';
 function Recipes() {
   const navigate = useNavigate();
   const [recipes, setRecipes] = useState(null);
-  const [search, setSearch] = useState('');
-  const [mealType, setMealType] = useState('');
-  const [includeUnavailable, setIncludeUnavailable] = useState(false);
+  const [{ search, mealType, includeUnavailable }, setFilters] = useListFilters('recipes', RECIPE_FILTERS);
   const [error, setError] = useState('');
   const [actionError, setActionError] = useState('');
   const [togglingId, setTogglingId] = useState(null);
@@ -109,7 +109,7 @@ function Recipes() {
             {recipe.name}
           </button>
           <Badge tone={recipe.own ? 'mint' : 'neutral'}>{recipe.own ? 'Propia' : 'Común'}</Badge>
-          {!recipe.availableInCatalog && <Badge tone="warning">No disponible</Badge>}
+          {!recipe.availableInCatalog && <Badge tone="warning">Dada de baja</Badge>}
         </span>
       ),
     },
@@ -173,7 +173,7 @@ function Recipes() {
             className={`${inputClass} pl-10`}
             placeholder="Buscar receta o ingrediente..."
             value={search}
-            onChange={(event) => setSearch(event.target.value)}
+            onChange={(event) => setFilters({ search: event.target.value })}
             aria-label="Buscar receta por nombre o ingrediente"
           />
         </div>
@@ -181,7 +181,7 @@ function Recipes() {
         <select
           className={`${inputClass} sm:max-w-64`}
           value={mealType}
-          onChange={(event) => setMealType(event.target.value)}
+          onChange={(event) => setFilters({ mealType: event.target.value })}
           aria-label="Filtrar por tipo de comida"
         >
           <option value="">Todos los tipos de comida</option>
@@ -196,9 +196,9 @@ function Recipes() {
           <input
             type="checkbox"
             checked={includeUnavailable}
-            onChange={(event) => setIncludeUnavailable(event.target.checked)}
+            onChange={(event) => setFilters({ includeUnavailable: event.target.checked })}
           />
-          Mostrar no disponibles
+          Mostrar dadas de baja
         </label>
 
         <div className="flex w-full flex-col items-start gap-4 sm:ml-auto sm:w-auto sm:flex-row sm:flex-wrap sm:items-center xl:flex-nowrap">
