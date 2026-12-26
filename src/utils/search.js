@@ -4,3 +4,14 @@
 export function normalizeSearch(text) {
   return text.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().trim();
 }
+
+// Las palabras de una búsqueda. Una coma también separa: "Pérez, Sofía".
+export function searchWords(search) {
+  return normalizeSearch(search).split(/[\s,]+/).filter(Boolean);
+}
+
+// Si el texto tiene todas las palabras, en cualquier orden.
+export function includesWords(text, words) {
+  const normalized = normalizeSearch(text);
+  return words.every((word) => normalized.includes(word));
+}

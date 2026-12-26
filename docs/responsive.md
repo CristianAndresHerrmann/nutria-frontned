@@ -102,6 +102,13 @@ Comprobado en el mismo recorrido, en 360, 390, 768, 1024, 1280, 1366 y 1440 px: 
 y en edición. En 390, 1280 y 1366 px, además: los enlaces dejan la opción o la comida debajo del header, y el buscador
 de alimentos se usa dentro de su columna.
 
+### Cuentas del administrador (T90)
+
+Comprobado el 26/12/2026 con Playwright (Chromium), en 360, 390, 768, 1024, 1041, 1280 y 1440 px, con cuentas ficticias
+de nombre y correo largos: sin desborde horizontal en el listado, el alta y el restablecimiento; las dos acciones en
+una línea desde 768 px; el foco en el primer campo de cada formulario, y el aviso a la vista después de restablecer la
+contraseña de la última cuenta. No reemplaza al recorrido completo de la matriz de abajo.
+
 ## Preparación del recorrido manual
 
 Usar exclusivamente cuentas y pacientes ficticios. Preparar un paciente menor
