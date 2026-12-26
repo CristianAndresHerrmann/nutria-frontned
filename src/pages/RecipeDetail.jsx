@@ -36,7 +36,7 @@ function RecipeDetail() {
 
   if (error) {
     return (
-      <div className="max-w-4xl">
+      <div className="mx-auto max-w-4xl">
         <p className="mb-4 text-sm text-danger" role="alert">
           {error}
         </p>
@@ -58,12 +58,12 @@ function RecipeDetail() {
   ];
 
   return (
-    <div className="max-w-4xl">
+    <div className="mx-auto max-w-4xl">
       <BackButton onClick={() => navigate(LIST_PATH)}>Volver a recetas</BackButton>
 
       <div className="mb-6 flex flex-col flex-wrap items-start justify-between gap-4 sm:flex-row">
         <div className="min-w-0 max-w-full">
-          <h1 className="text-2xl font-bold text-ink">{recipe.name}</h1>
+          <h1 className="text-title font-bold text-ink">{recipe.name}</h1>
           <p className="mt-1.5 flex flex-wrap items-center gap-2 text-sm text-muted">
             <Badge tone={recipe.own ? 'mint' : 'neutral'}>{recipe.own ? 'Propia' : 'Común'}</Badge>
             {recipe.mealTypes.map((value) => (
@@ -71,7 +71,7 @@ function RecipeDetail() {
                 {mealTypeLabel(value)}
               </Badge>
             ))}
-            {!recipe.availableInCatalog && <Badge tone="warning">No disponible</Badge>}
+            {!recipe.availableInCatalog && <Badge tone="warning">Dada de baja</Badge>}
           </p>
           {!recipe.own && (
             <p className="mt-2 text-body-sm text-muted">

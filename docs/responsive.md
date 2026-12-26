@@ -6,8 +6,8 @@ los tokens existentes y los breakpoints estándar de Tailwind.
 
 ## Decisiones de implementación
 
-- Desde `lg` se conserva el sidebar de 256 px. Debajo se usa un `dialog` nativo
-  con la misma navegación por rol, identidad completa y logout. El navegador
+- Desde `lg` se conserva el sidebar de 256 px, con logo y navegación. Debajo se usa
+  un `dialog` nativo con la misma navegación por rol, identidad completa y logout. El navegador
   contiene el foco y vuelve inerte el fondo. Se cierra con Escape, overlay,
   botón de cierre o navegación; se restaura el foco y el scroll del body.
 - `DataTable` genera tabla y tarjetas desde las mismas columnas. CSS selecciona
@@ -20,10 +20,17 @@ los tokens existentes y los breakpoints estándar de Tailwind.
 - Los encabezados y acciones se apilan en móvil. Las grillas de formularios
   anidados pasan progresivamente de una a dos columnas y, donde corresponde,
   recuperan tres/cuatro en `xl`. Las categorías también comienzan en una columna.
-- Los badges y textos largos pueden ocupar varias líneas. La identidad se muestra
-  completa en el panel móvil. En escritorio se conserva la composición original
-  y un `details` en nombre/email permite desplegar la identidad completa con
-  teclado, mouse o tacto; la lectura no depende de `title`.
+- Los badges y textos largos pueden ocupar varias líneas.
+- La identidad (nombre, rol y email) y "Cerrar sesión" están en un solo lugar por
+  ancho (T104): en el header desde `lg`, con el cierre en la esquina superior
+  derecha, y en el panel del menú debajo de `lg`. Se muestran completos, sin
+  recortar ni desplegar nada. Debajo de `lg`, el header lleva el botón de menú y el
+  logo. El header no repite el título de la página.
+- Los formularios y el detalle de receta tienen un ancho máximo y se centran con
+  `mx-auto`; los listados, la ficha y el plan usan todo el ancho.
+- El header queda fijo arriba con `z-15`: sobre el contenido (hasta `z-10`) y debajo
+  del calendario (`z-20`, en un portal). Los `dialog` nativos se dibujan siempre
+  encima. `scroll-pt-22` en `html` evita que tape el control enfocado con teclado.
 - `ScrollTabs` conserva las pestañas en una línea, deja el scroll dentro de la
   barra, indica el desplazamiento con ↔ cuando desborda y lleva la activa a la
   vista. Las tablas de mediciones tienen región con foco y señal de desplazamiento.
@@ -62,6 +69,16 @@ virtual ni la contención nativa del foco. La revisión visual y funcional de la
 matriz siguiente queda pendiente; no se afirma equivalencia visual de escritorio
 sin compararla en navegador.
 
+### Header fijo, identidad y centrado (T104)
+
+Comprobado el 26/12/2026 con Playwright (Chromium), en 360, 390, 1024 y 1366 px, con
+datos ficticios: header fijo; calendario, `FoodPicker` y diálogo de exportación por
+encima; ningún control tapado al recorrer Editar paciente con Shift+Tab; identidad
+completa con nombre y email largos, y cierre de sesión con teclado, en ambos roles;
+sin desborde horizontal en Inicio, Pacientes, ficha, plan, Recetas, Cuentas y Catálogo
+del administrador. El contenido queda centrado en todas las rutas, en 390, 1024, 1366 y
+1920 px. No reemplaza al recorrido completo de la matriz de abajo.
+
 ## Preparación del recorrido manual
 
 Usar exclusivamente cuentas y pacientes ficticios. Preparar un paciente menor
@@ -76,11 +93,11 @@ Hacer el recorrido con rol nutricionista y luego con admin.
 
 | Ancho | Navegación | Tablas y paginación | Formularios | Pestañas y popovers |
 | --- | --- | --- | --- | --- |
-| 360 px | Abrir menú; leer nombre/email/rol; recorrer Tab y Shift+Tab; cerrar por overlay, Escape y enlace; comprobar foco y logout. Título del header completo. | Tarjetas: todos los campos, badges, acciones y expansión. Paginación apilada, 10/25 filas, anterior/siguiente y última página. | Una columna; guardar/cancelar alcanzables; categorías, radios, errores, adulto responsable, ingredientes y hábitos completos. | Deslizar ambas barras hasta el final; activa visible al entrar. Abrir calendario junto al borde y con teclado virtual; leer resultados completos del FoodPicker y alcanzar el último. |
+| 360 px | Abrir menú; leer nombre/email/rol; recorrer Tab y Shift+Tab; cerrar por overlay, Escape y enlace; comprobar foco y logout. Logo en el header, que queda fijo. | Tarjetas: todos los campos, badges, acciones y expansión. Paginación apilada, 10/25 filas, anterior/siguiente y última página. | Una columna; guardar/cancelar alcanzables; categorías, radios, errores, adulto responsable, ingredientes y hábitos completos. | Deslizar ambas barras hasta el final; activa visible al entrar. Abrir calendario junto al borde y con teclado virtual; leer resultados completos del FoodPicker y alcanzar el último. |
 | 390 px | Repetir cierres/foco; comprobar panel con nombre/email largos y altura reducida. | Tarjetas sin depender del ancho extra; probar acciones largas de cuentas y recetas. | Probar errores extensos y botones de recomendación; campos sin recorte. | Seleccionar mes/año/día, cerrar tocando fuera; agregar alimento y ver “Ya agregado”. |
-| 768 px | Sigue el menú móvil; nombre/rol del header y título no se pisan. | Aparecen tablas: ninguna columna, badge o acción se pierde. Probar reset de contraseña expandido y paginación. | Comprobar grillas intermedias y formulario anidado de consulta con mediciones. | Pestañas completas o scroll local; calendario en campos derechos sin salir del viewport. |
-| 1024 px | Aparece sidebar; navegación y logout completos. Abrir menú a 768 y ampliar: no debe quedar el body bloqueado. | Espacio reducido por sidebar: revisar especialmente Recetas y Cuentas, acciones y expansión. | Campos dentro de tarjetas ajustados; ninguna grilla presupone el ancho completo del viewport. | Scroll solo en la barra o mediciones; calendario junto al borde derecho y selector de alimentos legibles. |
-| 1280 px | Comparar con escritorio previo: sidebar, header, avatar, nombre/rol, separaciones y paddings. Desplegar nombre/email del sidebar para leerlos completos. | Tabla automática original; mismas columnas y acciones. Probar paginación y expansión. | Recuperar distribución original, tamaños y alineación de botones; validar guardado/errores. | Comparar barras y calendario; FoodPicker recupera desplegable superpuesto y permite elegir. |
+| 768 px | Sigue el menú móvil; identidad y logout solo en el panel. | Aparecen tablas: ninguna columna, badge o acción se pierde. Probar reset de contraseña expandido y paginación. | Comprobar grillas intermedias y formulario anidado de consulta con mediciones. | Pestañas completas o scroll local; calendario en campos derechos sin salir del viewport. |
+| 1024 px | Aparece sidebar; identidad completa y logout pasan al header. Abrir menú a 768 y ampliar: no debe quedar el body bloqueado. | Espacio reducido por sidebar: revisar especialmente Recetas y Cuentas, acciones y expansión. | Campos dentro de tarjetas ajustados; ninguna grilla presupone el ancho completo del viewport. | Scroll solo en la barra o mediciones; calendario junto al borde derecho y selector de alimentos legibles. |
+| 1280 px | Comparar con 1024: sidebar, header fijo, avatar, nombre/rol/email completos, separaciones y paddings. | Tabla automática original; mismas columnas y acciones. Probar paginación y expansión. | Recuperar distribución original, tamaños y alineación de botones; validar guardado/errores. | Comparar barras y calendario; FoodPicker recupera desplegable superpuesto y permite elegir. |
 | 1440 px | Repetir comparación visual y navegación completa de ambos roles. | Verificar columnas, alineaciones, badges, acciones, totales y última página. | Comparar anchos máximos, grillas, espaciados y estados de envío. | Probar las seis pestañas y los cuatro catálogos; selección de fecha/alimentos con mouse y teclado. |
 
 En todos los anchos revisar carga, vacío, error de carga, error por campo y error
@@ -96,22 +113,22 @@ Las casillas quedan deliberadamente sin marcar hasta la revisión en navegador.
 | Ruta / estado | Recorrido específico | 360 | 390 | 768 | 1024 | 1280 | 1440 |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | `/login` | Credenciales inválidas, campos inválidos, sesión expirada, mostrar contraseña, login de ambos roles. | ☐ | ☐ | ☐ | ☐ | ☐ | ☐ |
-| `/` | Total, alta, ver todos, pacientes recientes con nombre/objetivo largos y fecha completa. | ☐ | ☐ | ☐ | ☐ | ☐ | ☐ |
-| `/pacientes` | Búsqueda, fichas incompletas, todas las columnas/celdas, abrir ficha y paginación. | ☐ | ☐ | ☐ | ☐ | ☐ | ☐ |
+| `/` | Alta, pacientes recientes con nombre/objetivo largos y fecha completa, "Ver los N pacientes", error con Reintentar. | ☐ | ☐ | ☐ | ☐ | ☐ | ☐ |
+| `/pacientes` | Búsqueda y su contador, fichas incompletas, todas las columnas/celdas, abrir ficha por el nombre, volver con la búsqueda conservada y paginación. | ☐ | ☐ | ☐ | ☐ | ☐ | ☐ |
 | `/pacientes/nuevo` | Todos los campos, fecha, menor/adulto responsable, ficha incompleta, errores y guardar/cancelar. | ☐ | ☐ | ☐ | ☐ | ☐ | ☐ |
 | `/pacientes/:id/editar` | Datos precargados, todos los campos clínicos y de hábitos, fecha y guardar/cancelar. | ☐ | ☐ | ☐ | ☐ | ☐ | ☐ |
 | `/pacientes/:id` — Resumen | Ambos avisos, email largo, objetivo, adulto responsable, edición y fecha de actualización. | ☐ | ☐ | ☐ | ☐ | ☐ | ☐ |
 | Ficha — Información clínica | Texto clínico completo; crear/editar/eliminar condición de patología, alimento y grupo; búsqueda y errores. | ☐ | ☐ | ☐ | ☐ | ☐ | ☐ |
 | Ficha — Hábitos y alimentación | Todos los valores y textos extensos, manteniendo saltos de línea. | ☐ | ☐ | ☐ | ☐ | ☐ | ☐ |
 | Ficha — Consultas | Historial y badges; nueva consulta; fecha/tipo; agregar/quitar hábitos y mediciones; unidades y errores. | ☐ | ☐ | ☐ | ☐ | ☐ | ☐ |
-| Ficha — Mediciones | Antropometría y laboratorio: fecha, tipo/detalle, valor, unidad e IMC; scroll táctil y por teclado dentro de tabla. | ☐ | ☐ | ☐ | ☐ | ☐ | ☐ |
-| Ficha — Planes | Generar propuesta, aviso en curso, badge “Generando” en la pestaña, error con Reintentar, aviso “Ver propuesta” y listado/tarjetas con Ver. | ☐ | ☐ | ☐ | ☐ | ☐ | ☐ |
+| Ficha — Mediciones | Aviso con "Ir a Consultas"; antropometría y laboratorio: fecha, tipo/detalle, valor, unidad e IMC; scroll táctil y por teclado dentro de tabla. | ☐ | ☐ | ☐ | ☐ | ☐ | ☐ |
+| Ficha — Planes | Plan vigente primero, generar propuesta, aviso en curso, badge “Generando” en la pestaña, error con Reintentar, aviso “Ver propuesta” y listado/tarjetas con Ver. | ☐ | ☐ | ☐ | ☐ | ☐ | ☐ |
 | `/pacientes/:id/planes/:planId` | Leyenda de propuesta editable, aviso RF-45, resumen de hallazgos, textos largos, opciones e ítems con hallazgos y no reconocidos destacados. | ☐ | ☐ | ☐ | ☐ | ☐ | ☐ |
 | `/catalogos` | Redirección a alimentos; barra completa y pestaña activa. | ☐ | ☐ | ☐ | ☐ | ☐ | ☐ |
 | `/catalogos/alimentos` | Buscar, filtrar por grupo, categorías completas, contador, alta y paginación. | ☐ | ☐ | ☐ | ☐ | ☐ | ☐ |
 | `/catalogos/alimentos/nuevo` | Nombre/grupo, todas las categorías, errores y guardar/cancelar. | ☐ | ☐ | ☐ | ☐ | ☐ | ☐ |
 | `/catalogos/grupos` | Jerarquía, contador, nombres y descripciones largos, sin recorte por sangría. | ☐ | ☐ | ☐ | ☐ | ☐ | ☐ |
-| `/catalogos/recetas` | Buscar receta/ingrediente, filtrar comida, no disponibles, todas las acciones, ingredientes y paginación. | ☐ | ☐ | ☐ | ☐ | ☐ | ☐ |
+| `/catalogos/recetas` | Buscar receta/ingrediente, filtrar comida, dadas de baja, filtros conservados al volver, todas las acciones, ingredientes y paginación. | ☐ | ☐ | ☐ | ☐ | ☐ | ☐ |
 | `/catalogos/recetas/nueva` | Tipos de comida, FoodPicker, cantidad, reordenar/quitar, preparación, nota y guardar/cancelar. | ☐ | ☐ | ☐ | ☐ | ☐ | ☐ |
 | `/catalogos/recetas/nueva?base=:id` | Texto de copia completo, ingredientes heredados y guardado como receta propia. | ☐ | ☐ | ☐ | ☐ | ☐ | ☐ |
 | `/catalogos/recetas/:id` | Datos, todos los ingredientes/cantidades/badges, preparación y nota; editar/duplicar según corresponda. | ☐ | ☐ | ☐ | ☐ | ☐ | ☐ |

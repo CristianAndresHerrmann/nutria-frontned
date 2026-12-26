@@ -5,6 +5,7 @@ import { formatDateTime } from '../utils/date';
 import { initialsOf } from '../utils/initials';
 import { filterPatients } from '../utils/patientSearch';
 import { usePagination } from '../hooks/usePagination';
+import { useListFilters } from '../context/ListFiltersContext';
 import Badge from '../components/Badge';
 import Avatar from '../components/Avatar';
 import Button from '../components/Button';
@@ -13,7 +14,6 @@ import TablePagination from '../components/TablePagination';
 import { inputClass } from '../components/FormField';
 import searchIcon1 from '../assets/icons/search-1.svg';
 import searchIcon2 from '../assets/icons/search-2.svg';
-import rowDot from '../assets/icons/row-dot.svg';
 
 function fullName(patient) {
   return `${patient.firstName} ${patient.lastName}`.trim();
@@ -22,7 +22,7 @@ function fullName(patient) {
 function Patients() {
   const navigate = useNavigate();
   const [patients, setPatients] = useState([]);
-  const [search, setSearch] = useState('');
+  const [{ search }, setFilters] = useListFilters('patients', { search: '' });
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState('');
 
@@ -70,30 +70,13 @@ function Patients() {
       cell: (patient) => (patient.goal ? <Badge tone="mint">{patient.goal}</Badge> : 'Sin dato'),
     },
     { key: 'updatedAt', header: 'Última actualización', cell: (patient) => formatDateTime(patient.updatedAt) },
-    {
-      key: 'actions',
-      header: 'Acciones',
-      hideHeader: true,
-      cell: (patient) => (
-        <button
-          type="button"
-          className="inline-flex items-center gap-0.75 rounded-lg p-2 hover:bg-surface [&>img]:size-1"
-          onClick={() => navigate(`/pacientes/${patient.id}`)}
-          aria-label={`Abrir ficha de ${fullName(patient)}`}
-        >
-          <img src={rowDot} alt="" />
-          <img src={rowDot} alt="" />
-          <img src={rowDot} alt="" />
-        </button>
-      ),
-    },
   ];
 
   return (
     <div>
       <div className="mb-6 flex flex-col items-start justify-between gap-4 sm:flex-row">
         <div className="min-w-0">
-          <h1 className="text-[28px] font-bold text-ink">Pacientes</h1>
+          <h1 className="text-title font-bold text-ink">Pacientes</h1>
         </div>
         <Button onClick={() => navigate('/pacientes/nuevo')}>+ Nuevo paciente</Button>
       </div>
@@ -110,11 +93,13 @@ function Patients() {
               className={`${inputClass} pl-10`}
               placeholder="Buscar por nombre o apellido..."
               value={search}
-              onChange={(event) => setSearch(event.target.value)}
+              onChange={(event) => setFilters({ search: event.target.value })}
               aria-label="Buscar paciente por nombre"
             />
           </div>
-          <span className="text-body-sm whitespace-nowrap text-muted">{patients.length} {patients.length === 1 ? 'paciente' : 'pacientes'}</span>
+          {!isLoading && !error && (
+            <span className="text-body-sm whitespace-nowrap text-muted">{filteredPatients.length} {filteredPatients.length === 1 ? 'paciente' : 'pacientes'}</span>
+          )}
         </div>
 
         {isLoading && <p className="p-5 text-sm text-muted">Cargando pacientes...</p>}

@@ -4,7 +4,7 @@ import { act } from 'react';
 import { createRoot } from 'react-dom/client';
 import { createMemoryRouter, RouterProvider } from 'react-router-dom';
 import PatientForm from './PatientForm';
-import { createPatient } from '../api/patients';
+import { createPatient, getPatient, updatePatient } from '../api/patients';
 import { FIELDS_NOTICE } from '../hooks/useFormErrors';
 
 vi.mock('../api/patients', () => ({ createPatient: vi.fn(), getPatient: vi.fn(), updatePatient: vi.fn() }));
@@ -13,6 +13,7 @@ const INCOMPLETE = 'Completá la fecha con el formato DD/MM/AAAA';
 
 let root;
 let container;
+let router;
 
 // El FormField por su etiqueta, sin el asterisco de obligatorio.
 function fieldLabel(label) {
@@ -45,9 +46,11 @@ beforeEach(async () => {
   container = document.createElement('div');
   document.body.append(container);
   root = createRoot(container);
-  const router = createMemoryRouter([
+  router = createMemoryRouter([
     { path: '/pacientes/nuevo', element: <PatientForm /> },
     { path: '/pacientes/:id', element: <p>Ficha</p> },
+    { path: '/pacientes/:id/editar', element: <PatientForm /> },
+    { path: '/pacientes', element: <p>Listado</p> },
   ], { initialEntries: ['/pacientes/nuevo'] });
   await act(async () => root.render(<RouterProvider router={router} />));
   await type(field('Nombre'), 'Paciente');
@@ -59,6 +62,32 @@ afterEach(async () => {
   container.remove();
   vi.resetAllMocks();
   vi.unstubAllGlobals();
+});
+
+describe('volver y cancelar (T104)', () => {
+  const click = (text) =>
+    act(async () => [...container.querySelectorAll('button')].find((el) => el.textContent === text).click());
+  const url = () => `${router.state.location.pathname}${router.state.location.search}`;
+
+  it.each(['Volver', 'Cancelar'])('"%s" en un alta va al listado', async (text) => {
+    await click(text);
+    expect(url()).toBe('/pacientes');
+  });
+
+  it.each(['Volver', 'Cancelar'])('"%s" al editar va a la ficha, en la pestaña de origen', async (text) => {
+    getPatient.mockResolvedValue({ id: 'A', firstName: 'Paciente', lastName: 'Ficticio' });
+    await act(async () => router.navigate('/pacientes/A/editar?tab=consultas'));
+    await click(text);
+    expect(url()).toBe('/pacientes/A?tab=consultas');
+    expect(updatePatient).not.toHaveBeenCalled();
+  });
+
+  it('si la ficha no carga, "Volver" también va a la ficha', async () => {
+    getPatient.mockRejectedValue(new Error('Sin conexión'));
+    await act(async () => router.navigate('/pacientes/A/editar'));
+    await click('Volver');
+    expect(url()).toBe('/pacientes/A');
+  });
 });
 
 describe('fechas del estado fisiológico (T85)', () => {

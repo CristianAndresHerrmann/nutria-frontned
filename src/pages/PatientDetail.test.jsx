@@ -61,6 +61,8 @@ beforeEach(async () => {
   router = createMemoryRouter([
     { path: '/pacientes/:id', element: <PatientDetail /> },
     { path: '/pacientes/:id/planes/:planId', element: <p>Vista del plan</p> },
+    { path: '/pacientes/:id/editar', element: <p>Edición</p> },
+    { path: '/pacientes', element: <p>Listado</p> },
   ], { initialEntries: ['/pacientes/A'] });
   await act(async () => root.render(<RouterProvider router={router} />));
 });
@@ -342,7 +344,93 @@ describe('pestaña Planes (T39)', () => {
   });
 
   it('volver desde la vista de un plan abre la pestaña Planes', async () => {
-    await act(async () => router.navigate('/pacientes/B', { state: { tab: 'Planes' } }));
+    await act(async () => router.navigate('/pacientes/B?tab=planes'));
     expect(container.textContent).toContain('Generar propuesta');
+  });
+
+  it('con un plan vigente, va primero y generar pasa a acción secundaria; sin vigente, es la principal (T104)', async () => {
+    await click('Planes');
+    expect(button('Generar propuesta').className).toContain('bg-primary');
+
+    listPlans.mockResolvedValue([summary('plan-2', { status: 'approved', approvedAt: '2026-12-01T15:30:00Z', current: true })]);
+    await click('Resumen');
+    await click('Planes');
+    const current = container.querySelector('section[aria-label="Plan vigente"]');
+    expect(current.compareDocumentPosition(button('Generar propuesta')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(button('Generar propuesta').className).not.toContain('bg-primary');
+  });
+});
+
+describe('generar mientras carga el listado de planes (T104)', () => {
+  const generate = () => [...container.querySelectorAll('button')].find((node) => node.textContent === 'Generar propuesta');
+
+  it('espera al listado para no cambiar de lugar, y se ofrece también si el listado falla', async () => {
+    const request = deferred();
+    listPlans.mockReturnValueOnce(request.promise);
+    await click('Planes');
+    expect(container.textContent).toContain('Cargando planes...');
+    expect(generate()).toBeUndefined();
+    await act(async () => request.reject(new Error('Sin conexión')));
+    expect(container.textContent).toContain('Sin conexión');
+    expect(generate()).toBeDefined();
+  });
+});
+
+describe('pestaña en la URL (T104)', () => {
+  const pressed = () => container.querySelector('button[aria-pressed="true"]').textContent;
+
+  it.each([
+    ['Información clínica', '?tab=clinica'],
+    ['Hábitos y alimentación', '?tab=habitos'],
+    ['Consultas', '?tab=consultas'],
+    ['Mediciones', '?tab=mediciones'],
+    ['Planes', '?tab=planes'],
+    ['Resumen', ''],
+  ])('%s se guarda en la URL y se abre desde ella', async (tab, search) => {
+    await click('Planes');
+    await click(tab);
+    expect(router.state.location.search).toBe(search);
+
+    await act(async () => router.navigate(`/pacientes/B${search}`));
+    expect(pressed()).toBe(tab);
+  });
+
+  it('un valor desconocido abre Resumen', async () => {
+    await act(async () => router.navigate('/pacientes/B?tab=otra'));
+    expect(pressed()).toBe('Resumen');
+  });
+
+  it('"atrás" vuelve a la misma pestaña desde un plan, y sale de la ficha sin recorrer las pestañas', async () => {
+    await act(async () => router.navigate('/pacientes'));
+    await navigate('B');
+    await click('Consultas');
+    await click('Planes');
+    await act(async () => router.navigate('/pacientes/B/planes/plan-1'));
+    await act(async () => router.navigate(-1));
+    expect(pressed()).toBe('Planes');
+    await act(async () => router.navigate(-1));
+    expect(router.state.location.pathname).toBe('/pacientes');
+  });
+
+  it('"Editar paciente" lleva la pestaña, para volver a ella', async () => {
+    await click('Consultas');
+    await click('Editar paciente');
+    expect(router.state.location.pathname).toBe('/pacientes/A/editar');
+    expect(router.state.location.search).toBe('?tab=consultas');
+  });
+
+  it('Mediciones avisa dónde se cargan y lleva a Consultas', async () => {
+    await click('Mediciones');
+    expect(container.textContent).toContain('Las mediciones se cargan desde una consulta.');
+    await click('Ir a Consultas');
+    expect(pressed()).toBe('Consultas');
+  });
+
+  it('una ficha con error ofrece volver a pacientes', async () => {
+    getPatient.mockRejectedValue(new Error('Paciente no encontrado'));
+    await navigate('B');
+    expect(container.querySelector('[role="alert"]').textContent).toBe('Paciente no encontrado');
+    await click('Volver a pacientes');
+    expect(router.state.location.pathname).toBe('/pacientes');
   });
 });

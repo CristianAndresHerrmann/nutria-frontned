@@ -43,7 +43,7 @@ function Login() {
   const [fieldErrors, setFieldErrors] = useState({});
   const [isSubmitting, setIsSubmitting] = useState(false);
 
-  const from = location.state?.from?.pathname;
+  const from = location.state?.from;
 
   if (isAuthenticated) {
     return <Navigate to={resolvePostLoginPath(role, from)} replace />;

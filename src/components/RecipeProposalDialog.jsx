@@ -176,7 +176,7 @@ function RecipeProposalDialog({ patientId, planId, mealType, onAdded, onClose })
               <span>
                 Guardar también en mi catálogo
                 <span className="mt-1 block text-body-sm text-muted">
-                  Sin marcar, se usa solo en este plan. Después podés activarla desde Recetas, entre las no disponibles.
+                  Sin marcar, se usa solo en este plan. Después podés activarla desde Recetas, entre las dadas de baja.
                 </span>
               </span>
             </label>

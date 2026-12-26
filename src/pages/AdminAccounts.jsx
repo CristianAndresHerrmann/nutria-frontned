@@ -154,7 +154,7 @@ function AdminAccounts() {
     <div>
       <div className="mb-6 flex flex-col items-start justify-between gap-4 sm:flex-row">
         <div className="min-w-0">
-          <h1 className="text-[28px] font-bold text-ink">Cuentas</h1>
+          <h1 className="text-title font-bold text-ink">Cuentas</h1>
         </div>
         <Button onClick={startCreating} disabled={isBusy}>
           + Nueva cuenta
