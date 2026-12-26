@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { listPatients } from '../api/patients';
 import { formatDateTime } from '../utils/date';
 import { initialsOf } from '../utils/initials';
+import { filterPatients } from '../utils/patientSearch';
 import { usePagination } from '../hooks/usePagination';
 import Badge from '../components/Badge';
 import Avatar from '../components/Avatar';
@@ -44,11 +45,7 @@ function Patients() {
     };
   }, []);
 
-  const filteredPatients = useMemo(() => {
-    const term = search.trim().toLowerCase();
-    if (!term) return patients;
-    return patients.filter((patient) => fullName(patient).toLowerCase().includes(term));
-  }, [patients, search]);
+  const filteredPatients = useMemo(() => filterPatients(patients, search), [patients, search]);
 
   const pagination = usePagination(filteredPatients, { resetKey: search.trim().toLowerCase() });
 
@@ -111,7 +108,7 @@ function Patients() {
             <input
               type="search"
               className={`${inputClass} pl-10`}
-              placeholder="Buscar por nombre..."
+              placeholder="Buscar por nombre o apellido..."
               value={search}
               onChange={(event) => setSearch(event.target.value)}
               aria-label="Buscar paciente por nombre"
