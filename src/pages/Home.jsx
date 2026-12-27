@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { listPatients } from '../api/patients';
 import { useAuth } from '../context/AuthContext';
+import { useClearListFilters } from '../context/ListFiltersContext';
 import { formatDateTime } from '../utils/date';
 import { initialsOf } from '../utils/initials';
 import SectionCard from '../components/SectionCard';
@@ -15,8 +16,10 @@ function firstNameOf(fullName) {
 function Home() {
   const { nutritionist } = useAuth();
   const navigate = useNavigate();
+  const clearListFilters = useClearListFilters();
   const [patients, setPatients] = useState(null);
   const [error, setError] = useState('');
+  const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
     let cancelled = false;
@@ -32,13 +35,29 @@ function Home() {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [attempt]);
+
+  function handleRetry() {
+    setError('');
+    setAttempt((current) => current + 1);
+  }
+
+  // El enlace promete la lista completa: no conserva una búsqueda anterior.
+  function openAllPatients() {
+    clearListFilters();
+    navigate('/pacientes');
+  }
 
   if (error) {
     return (
-      <p className="text-sm text-danger" role="alert">
-        {error}
-      </p>
+      <div className="flex flex-col items-start gap-4">
+        <p className="text-sm text-danger" role="alert">
+          {error}
+        </p>
+        <Button variant="secondary" onClick={handleRetry}>
+          Reintentar
+        </Button>
+      </div>
     );
   }
 
@@ -55,16 +74,6 @@ function Home() {
           <h1 className="text-title font-bold text-ink">Hola, {firstNameOf(nutritionist?.name) || 'Nutricionista'}</h1>
         </div>
         <Button onClick={() => navigate('/pacientes/nuevo')}>+ Nuevo paciente</Button>
-      </div>
-
-      <div className="mb-5 flex w-full flex-col gap-2 rounded-2xl border border-line bg-white px-6 py-5 shadow-card sm:max-w-80">
-        <span className="text-body-sm text-muted">Total de pacientes</span>
-        <div className="flex items-baseline justify-between">
-          <span className="text-[32px] font-bold text-primary">{patients.length}</span>
-          <button type="button" className="text-body-sm font-semibold text-primary hover:underline" onClick={() => navigate('/pacientes')}>
-            Ver todos →
-          </button>
-        </div>
       </div>
 
       <SectionCard title="Pacientes recientes" subtitle="Últimas fichas actualizadas">
@@ -87,6 +96,11 @@ function Home() {
               </li>
             ))}
           </ul>
+        )}
+        {patients.length > 0 && (
+          <button type="button" className="mt-4 text-body-sm font-semibold text-primary hover:underline" onClick={openAllPatients}>
+            {patients.length === 1 ? 'Ver pacientes' : `Ver los ${patients.length} pacientes`} →
+          </button>
         )}
       </SectionCard>
     </div>

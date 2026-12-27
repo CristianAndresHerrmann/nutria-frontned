@@ -3,6 +3,7 @@ import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { createRecipe, getRecipe, updateRecipe } from '../api/recipes';
 import { EMPTY_RECIPE_FORM, formToPayload, recipeToDraft, recipeToForm } from './recipeFormMapping';
 import { useFormErrors } from '../hooks/useFormErrors';
+import { useUnsavedChanges } from '../hooks/useUnsavedChanges';
 import SectionCard from '../components/SectionCard';
 import FormError from '../components/FormError';
 import RecipeFields from '../components/RecipeFields';
@@ -31,11 +32,14 @@ function RecipeForm() {
   const backPath = sourceId ? `${LIST_PATH}/${sourceId}` : LIST_PATH;
 
   const [form, setForm] = useState(EMPTY_RECIPE_FORM);
+  const [saved, setSaved] = useState(EMPTY_RECIPE_FORM);
   const [baseName, setBaseName] = useState('');
   const [isLoading, setIsLoading] = useState(isEditMode || Boolean(baseId));
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [loadError, setLoadError] = useState('');
   const { fieldErrors, formError, reset, clearField, showError } = useFormErrors();
+  const hasChanges = !loadError && JSON.stringify(formToPayload(form, { isEditMode })) !== JSON.stringify(formToPayload(saved, { isEditMode }));
+  const { unsavedDialog, allowLeave } = useUnsavedChanges(hasChanges);
 
   useEffect(() => {
     if (!sourceId) return undefined;
@@ -47,12 +51,12 @@ function RecipeForm() {
         if (cancelled) return;
         if (isEditMode && !recipe.own) {
           setLoadError(COMMON_READ_ONLY_MESSAGE);
-        } else if (isEditMode) {
-          setForm(recipeToForm(recipe));
-        } else {
-          setForm(recipeToDraft(recipe));
-          setBaseName(recipe.name);
+          return;
         }
+        const loaded = isEditMode ? recipeToForm(recipe) : recipeToDraft(recipe);
+        setForm(loaded);
+        setSaved(loaded);
+        if (!isEditMode) setBaseName(recipe.name);
       })
       .catch((err) => {
         if (!cancelled) setLoadError(err.message);
@@ -83,8 +87,9 @@ function RecipeForm() {
 
     try {
       const payload = formToPayload(form, { isEditMode });
-      const saved = await (isEditMode ? updateRecipe(id, payload) : createRecipe(payload));
-      navigate(`${LIST_PATH}/${saved.id}`, { replace: true });
+      const recipe = await (isEditMode ? updateRecipe(id, payload) : createRecipe(payload));
+      allowLeave();
+      navigate(`${LIST_PATH}/${recipe.id}`, { replace: true });
     } catch (err) {
       showError(err);
     } finally {
@@ -100,7 +105,7 @@ function RecipeForm() {
   // pisarla con un objeto vacío.
   if (loadError) {
     return (
-      <div className="max-w-4xl">
+      <div className="mx-auto max-w-4xl">
         <p className="mb-4 text-sm text-danger" role="alert">
           {loadError}
         </p>
@@ -112,7 +117,7 @@ function RecipeForm() {
   }
 
   return (
-    <div className="max-w-4xl">
+    <div className="mx-auto max-w-4xl">
       <BackButton onClick={() => navigate(backPath)}>Volver</BackButton>
 
       <div className="mb-6 flex flex-col items-start justify-between gap-4 sm:flex-row sm:items-end">
@@ -169,6 +174,8 @@ function RecipeForm() {
           </Button>
         </div>
       </form>
+
+      {unsavedDialog}
     </div>
   );
 }

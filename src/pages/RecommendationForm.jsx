@@ -4,6 +4,7 @@ import { createRecommendation, getRecommendation, updateRecommendation } from '.
 import { listPathologies } from '../api/catalogs';
 import { EMPTY_RECOMMENDATION_FORM, formToPayload, recommendationToForm } from './recommendationFormMapping';
 import { useFormErrors } from '../hooks/useFormErrors';
+import { useUnsavedChanges } from '../hooks/useUnsavedChanges';
 import SectionCard from '../components/SectionCard';
 import FormField, { inputClass, textareaClass } from '../components/FormField';
 import FormError from '../components/FormError';
@@ -23,11 +24,14 @@ function RecommendationForm() {
   const navigate = useNavigate();
 
   const [form, setForm] = useState(EMPTY_RECOMMENDATION_FORM);
+  const [saved, setSaved] = useState(EMPTY_RECOMMENDATION_FORM);
   const [pathologies, setPathologies] = useState([]);
   const [isLoading, setIsLoading] = useState(true);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [loadError, setLoadError] = useState('');
   const { fieldErrors, formError, reset, clearField, showError } = useFormErrors();
+  const hasChanges = !loadError && JSON.stringify(formToPayload(form, { isEditMode })) !== JSON.stringify(formToPayload(saved, { isEditMode }));
+  const { unsavedDialog, allowLeave } = useUnsavedChanges(hasChanges);
 
   useEffect(() => {
     let cancelled = false;
@@ -36,8 +40,13 @@ function RecommendationForm() {
       .then(([pathologyList, recommendation]) => {
         if (cancelled) return;
         setPathologies(pathologyList);
-        if (recommendation && !recommendation.own) setLoadError(COMMON_READ_ONLY_MESSAGE);
-        else if (recommendation) setForm(recommendationToForm(recommendation));
+        if (recommendation && !recommendation.own) {
+          setLoadError(COMMON_READ_ONLY_MESSAGE);
+        } else if (recommendation) {
+          const loaded = recommendationToForm(recommendation);
+          setForm(loaded);
+          setSaved(loaded);
+        }
       })
       .catch((err) => {
         if (!cancelled) setLoadError(err.message);
@@ -64,6 +73,7 @@ function RecommendationForm() {
     try {
       const payload = formToPayload(form, { isEditMode });
       await (isEditMode ? updateRecommendation(id, payload) : createRecommendation(payload));
+      allowLeave();
       navigate(LIST_PATH, { replace: true });
     } catch (err) {
       showError(err);
@@ -80,7 +90,7 @@ function RecommendationForm() {
   // muestra el form, para no pisarla con un objeto vacío.
   if (loadError) {
     return (
-      <div className="max-w-4xl">
+      <div className="mx-auto max-w-4xl">
         <p className="mb-4 text-sm text-danger" role="alert">
           {loadError}
         </p>
@@ -92,7 +102,7 @@ function RecommendationForm() {
   }
 
   return (
-    <div className="max-w-4xl">
+    <div className="mx-auto max-w-4xl">
       <BackButton onClick={() => navigate(LIST_PATH)}>Volver</BackButton>
 
       <div className="mb-6 flex flex-col items-start justify-between gap-4 sm:flex-row sm:items-end">
@@ -180,6 +190,8 @@ function RecommendationForm() {
           </Button>
         </div>
       </form>
+
+      {unsavedDialog}
     </div>
   );
 }

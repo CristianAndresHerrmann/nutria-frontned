@@ -2,6 +2,59 @@
 
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.0.0/) y [Semantic Versioning](https://semver.org/lang/es/). Nunca se documentan credenciales (usuarios, contraseñas, tokens, secrets) aquí, ni siquiera de datos de prueba locales.
 
+## [Unreleased]
+
+### Added
+
+- **Aviso antes de perder cambios sin guardar** (T106; RNF-04), en los formularios de paciente, consulta, condición, plan, alimento, receta y recomendación, y en los de alimentos, grupos y patologías del administrador.
+  - Pide confirmación al salir por botones, menú, pestañas o "atrás", y al recargar o cerrar la página. Es un diálogo de la aplicación (`ConfirmDialog`), salvo al recargar o cerrar, que solo admite el aviso del navegador. No pregunta sin cambios ni después de guardar.
+  - "Cancelar" también pregunta en consulta, condición, grupos y patologías.
+  - Cerrar sesión, o que venza, lleva al login sin preguntar: los cambios se pierden.
+  - Un solo mecanismo, `useUnsavedChanges`, que reemplaza al que tenía el editor del plan. Usa `useBlocker`, por lo que `App.jsx` pasa de `BrowserRouter` a `createBrowserRouter`, con las mismas rutas.
+- **La ficha recuerda la pestaña y los listados, la búsqueda** (T104; RNF-04).
+  - La pestaña activa de la ficha va en la URL (`?tab=`). No se pierde al recargar, con "atrás" del navegador ni al volver a iniciar sesión.
+  - Pacientes y Recetas conservan la búsqueda y los filtros al volver de una ficha o de una receta. Se borran al entrar desde el menú, al recargar y al cerrar sesión. No van a la URL, porque lo buscado puede ser el nombre de un paciente.
+- Inicio con error ofrece "Reintentar", y una ficha con error, "Volver a pacientes" (T104).
+- La pestaña Mediciones indica que se cargan desde una consulta, con un botón a Consultas (T104).
+- **Origen de cada alimento en Alimentos** (T105; RNF-04). Cada alimento muestra "Propio" o "Común", como en Recetas y Recomendaciones. **Requiere** el backend con `own` en los alimentos.
+- **Archivos y dependencias sin uso en la CI** (T103; DA-74, RNF-13). `npm run knip` falla si encuentra un archivo que nadie importa, o una dependencia sin uso o sin declarar.
+- **Plantilla de PR** (T103), en `.github/pull_request_template.md`.
+
+### Changed
+
+- **Pantalla Cuentas del administrador más clara y adaptada a cada ancho** (T90; RNF-04).
+  - Nombre, estado y correo van juntos, y las dos acciones de cada cuenta, en una sola línea desde 768 px. Antes las columnas medían todas lo mismo y cortaban el correo.
+  - Búsqueda por nombre o correo, sin distinguir tildes.
+  - La contraseña inicial y la nueva se pueden ver mientras se escriben, como en el login.
+  - El resultado de cada acción queda a la vista aunque la cuenta esté más abajo en la lista, y se puede cerrar.
+  - Al abrir un formulario, el foco va a su primer campo. En el alta, el error de un campo se borra al corregirlo.
+  - `PasswordInput` es el campo de contraseña del login y de las cuentas. `DataTable` acepta `headClassName` para el ancho de una columna; las demás tablas no cambian.
+- **Pantalla del plan más corta** (T100; RNF-04, RNF-10; RF-40, RF-43). Un plan de 12 opciones pasa de 6,6 a 3,3 pantallas en PC (1366×768) en lectura, y de 9,2 a 5,4 en edición.
+  - El resumen de hallazgos dice en qué comida y opción está cada uno, con un enlace que lleva ahí. El mensaje sigue completo junto a su ítem, opción o comida.
+  - "Ir a" lleva directo a cada comida. Los textos siguen antes que las comidas.
+  - En PC, las opciones de una comida se ven lado a lado: tres en lectura y dos en edición.
+  - Un solo nivel de recuadro, el de la comida: los ítems son una lista simple.
+  - Diagnóstico, introducción y objetivos van en una sola tarjeta, "Presentación".
+- **Header y menú más simples** (T104; RNF-04), también para el administrador.
+  - El nombre, el rol, el email completo y "Cerrar sesión" están en un solo lugar: el header desde 1024 px y el panel del menú en pantallas más chicas.
+  - El header queda fijo y deja de repetir el título de la página. En el celular muestra el logo.
+  - Se quitan la sección "Próximamente" y el "Lic." antepuesto al nombre, que no es un dato cargado.
+- **Inicio y Pacientes** (T104). "Ver los N pacientes" en Pacientes recientes reemplaza a la tarjeta "Total de pacientes". Se quita el botón de tres puntos, que abría la ficha igual que el nombre.
+- **Pestaña Planes** (T104): con un plan vigente, ese plan va primero y "Generar propuesta" pasa a botón secundario.
+- Los formularios y el detalle de receta, que tienen un ancho máximo, quedan centrados y no pegados al menú (T104).
+- Recetas dice "Dada de baja" en lugar de "No disponible", como el resto de los catálogos (T104).
+- Un solo formato para las fechas con hora, "09/12/2026, 14:05", y un solo tamaño para los títulos de las pantallas (T104).
+- **El lint falla ante un error de código** (T103; DA-74). Las reglas de `correctness` de oxlint eran avisos y la CI pasaba igual.
+
+### Fixed
+
+- "Volver" y "Cancelar" de Editar paciente vuelven a la ficha y no al listado (T104).
+- El contador de Pacientes muestra los resultados de la búsqueda, no el total (T104).
+- Al guardar la edición de un plan, la vista sube hasta el aviso y "Aprobar"; antes quedaba al pie (T104).
+- "Para resolver un bloqueo…" se muestra solo si el plan tiene bloqueos (T104).
+- **La búsqueda de Pacientes no distingue tildes y acepta nombre y apellido en cualquier orden** (T105; RNF-04). "sofia" y "perez sofia" encuentran a Sofía Pérez.
+- Con el backend de T105, buscar un alimento tampoco distingue tildes ("mani" encuentra "Maní") en el catálogo, las condiciones, los ingredientes, el editor del plan y el panel del administrador.
+
 ## [0.0.4] - 2026-12-24
 
 Incremento 4 (ver `docs/cierre-incremento-4.md` en el repo raíz).

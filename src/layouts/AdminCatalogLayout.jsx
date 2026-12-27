@@ -14,7 +14,7 @@ function AdminCatalogLayout() {
   return (
     <div>
       <div className="mb-6">
-        <h1 className="text-[28px] font-bold text-ink">Catálogo</h1>
+        <h1 className="text-title font-bold text-ink">Catálogo</h1>
         <p className="mt-2 text-sm text-muted">
           Las correcciones de alimentos no modifican las copias guardadas en los planes.
         </p>

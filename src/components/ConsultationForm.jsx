@@ -14,6 +14,7 @@ import {
 } from '../pages/patientMeasurements';
 import { completeDateValueError, dateValueError, todayInputValue } from '../utils/date';
 import { useFormErrors } from '../hooks/useFormErrors';
+import { useUnsavedChanges } from '../hooks/useUnsavedChanges';
 import FormField, { inputClass, textareaClass } from './FormField';
 import FormError from './FormError';
 import ConsultationMeasurementsFields from './ConsultationMeasurementsFields';
@@ -31,12 +32,16 @@ const NO_MEASUREMENT_ERRORS = { rows: {} };
 // mediciones (T20) van antes de los hábitos pautados, que cierran la consulta
 // (RF-22).
 function ConsultationForm({ hasConsultations, onSubmit, onCancel }) {
-  const [form, setForm] = useState(() => emptyConsultationForm({ hasConsultations }));
+  const [initialForm] = useState(() => emptyConsultationForm({ hasConsultations }));
+  const [form, setForm] = useState(initialForm);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [measurementErrors, setMeasurementErrors] = useState(NO_MEASUREMENT_ERRORS);
   const { fieldErrors, formError, reset, clearField, showFieldErrors, showError } = useFormErrors({
     hasOtherErrors: hasMeasurementErrors(measurementErrors),
   });
+  const hasChanges =
+    JSON.stringify(formToConsultationPayload(form)) !== JSON.stringify(formToConsultationPayload(initialForm));
+  const { unsavedDialog, confirmDiscard } = useUnsavedChanges(hasChanges);
 
   const dateRange = { max: todayInputValue() };
   const dateError = fieldErrors.date || completeDateValueError(form.date, dateRange);
@@ -219,13 +224,15 @@ function ConsultationForm({ hasConsultations, onSubmit, onCancel }) {
       <FormError message={formError} />
 
       <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:justify-end xl:flex-nowrap">
-        <Button variant="secondary" onClick={onCancel} disabled={isSubmitting}>
+        <Button variant="secondary" onClick={() => confirmDiscard(onCancel)} disabled={isSubmitting}>
           Cancelar
         </Button>
         <Button type="submit" disabled={isSubmitting}>
           {isSubmitting ? 'Guardando...' : 'Guardar consulta'}
         </Button>
       </div>
+
+      {unsavedDialog}
     </form>
   );
 }

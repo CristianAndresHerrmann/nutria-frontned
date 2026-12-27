@@ -1,9 +1,10 @@
-import { useCallback, useEffect, useId, useMemo, useState } from 'react';
+import { useCallback, useId, useMemo, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { getPatient } from '../api/patients';
 import { copyPlan, getPlan, updatePlan } from '../api/patientPlans';
 import { usePatientData } from '../hooks/usePatientData';
 import { useFormErrors } from '../hooks/useFormErrors';
+import { useUnsavedChanges } from '../hooks/useUnsavedChanges';
 import { formatDateTime } from '../utils/date';
 import {
   TEXT_SECTIONS,
@@ -26,16 +27,17 @@ import MissingClinicalDataWarning from '../components/MissingClinicalDataWarning
 import Badge from '../components/Badge';
 import BackButton from '../components/BackButton';
 import Button from '../components/Button';
-import FindingList from '../components/FindingList';
 import FormError from '../components/FormError';
 import FormField, { textareaClass } from '../components/FormField';
+import PlanFindings from '../components/PlanFindings';
 import PlanMealFields from '../components/PlanMealFields';
+import PlanMealNav from '../components/PlanMealNav';
 import PlanMealView from '../components/PlanMealView';
 import RetrievalNotice from '../components/RetrievalNotice';
 
 const TEXT = 'text-sm whitespace-pre-line text-ink';
-const UNSAVED_MESSAGE = 'Hay cambios sin guardar. ¿Salir igual?';
-const DISCARD_MESSAGE = 'Hay cambios sin guardar. ¿Descartarlos?';
+// Los textos lado a lado, igual en lectura y en edición (T100).
+const TEXTS_GRID = 'grid gap-x-8 gap-y-4 lg:grid-cols-2 xl:grid-cols-3';
 
 function PlanDetail() {
   const { id, planId } = useParams();
@@ -55,7 +57,7 @@ function PlanDetailContent({ patientId, planId }) {
   const { data: patient } = usePatientData(patientId, getPatient);
 
   const goBack = useCallback(
-    () => navigate(`/pacientes/${patientId}`, { state: { tab: 'Planes' } }),
+    () => navigate(`/pacientes/${patientId}?tab=planes`),
     [navigate, patientId],
   );
 
@@ -110,21 +112,7 @@ function PlanScreen({ initialPlan, patient, patientId, onBack, onOpenPlan }) {
   const editing = form !== null;
   const hasChanges = editing && !sameContent(form, saved);
 
-  // Recargar o cerrar la pestaña con cambios pide confirmación al navegador.
-  useEffect(() => {
-    if (!hasChanges) return undefined;
-    function warn(event) {
-      event.preventDefault();
-      event.returnValue = '';
-    }
-    window.addEventListener('beforeunload', warn);
-    return () => window.removeEventListener('beforeunload', warn);
-  }, [hasChanges]);
-
-  function handleBack() {
-    if (hasChanges && !window.confirm(UNSAVED_MESSAGE)) return;
-    onBack();
-  }
+  const { unsavedDialog, confirmDiscard } = useUnsavedChanges(hasChanges);
 
   function startEditing() {
     setForm(saved);
@@ -132,15 +120,13 @@ function PlanScreen({ initialPlan, patient, patientId, onBack, onOpenPlan }) {
     setActionError('');
   }
 
-  function cancelEditing() {
-    if (hasChanges && !window.confirm(DISCARD_MESSAGE)) return;
-    setForm(null);
-  }
-
   function handleSaved(updated) {
     setPlan(updated);
     setForm(null);
     setNotice('Cambios guardados.');
+    // Se guarda desde el pie del formulario; el aviso, los hallazgos recalculados y
+    // "Aprobar" están arriba.
+    window.scrollTo({ top: 0 });
   }
 
   function openApproval() {
@@ -202,11 +188,11 @@ function PlanScreen({ initialPlan, patient, patientId, onBack, onOpenPlan }) {
 
   return (
     <div>
-      <BackButton onClick={handleBack}>Volver a la ficha</BackButton>
+      <BackButton onClick={onBack}>Volver a la ficha</BackButton>
 
       <div className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
         <div className="min-w-0 break-words">
-          <h1 className="text-2xl font-bold text-ink">{approved ? 'Plan alimentario' : 'Propuesta de plan alimentario'}</h1>
+          <h1 className="text-title font-bold text-ink">{approved ? 'Plan alimentario' : 'Propuesta de plan alimentario'}</h1>
           <p className="mt-1.5 flex flex-wrap items-center gap-2 text-sm text-muted">
             {patient && `${patient.firstName} ${patient.lastName} · `}
             <span>Versión {plan.version}</span>
@@ -283,6 +269,8 @@ function PlanScreen({ initialPlan, patient, patientId, onBack, onOpenPlan }) {
         </p>
       )}
 
+      {unsavedDialog}
+
       {approving && (
         <ApprovePlanDialog
           patientId={patientId}
@@ -298,33 +286,15 @@ function PlanScreen({ initialPlan, patient, patientId, onBack, onOpenPlan }) {
         <ExportPlanDialog patientId={patientId} plan={plan} onExported={handleExported} onClose={() => setExporting(false)} />
       )}
 
-      <div className="flex flex-col gap-5">
-        <SectionCard
-          title="Hallazgos"
-          subtitle={approved ? 'Al momento de la aprobación.' : 'Sobre la última versión guardada.'}
-        >
-          <div className="flex flex-col gap-3">
-            <p className="flex flex-wrap items-center gap-2 text-sm text-ink">
-              <Badge tone={counts.blocking > 0 ? 'danger' : 'neutral'}>
-                {counts.blocking} {counts.blocking === 1 ? 'bloqueante' : 'bloqueantes'}
-              </Badge>
-              <Badge tone={counts.warning > 0 ? 'warning' : 'neutral'}>
-                {counts.warning} {counts.warning === 1 ? 'advertencia' : 'advertencias'}
-              </Badge>
-            </p>
-            {plan.findings.length > 0 && !approved && (
-              <p className="text-body-sm text-muted">
-                Para resolver un bloqueo, corregí la propuesta y guardá los cambios.
-              </p>
-            )}
-            {hasChanges && (
-              <p className="rounded-xl bg-notice-bg px-3.5 py-2.5 text-body-sm text-notice">
-                Hay cambios sin guardar: los hallazgos corresponden a la última versión guardada.
-              </p>
-            )}
-            <FindingList findings={findings.general} />
-          </div>
-        </SectionCard>
+      <div className="flex flex-col gap-4">
+        <PlanFindings
+          plan={plan}
+          shownMeals={editing ? form.meals : plan.meals}
+          approved={approved}
+          hasChanges={hasChanges}
+        />
+
+        <PlanMealNav meals={plan.meals} />
 
         {editing ? (
           <PlanEditor
@@ -335,7 +305,7 @@ function PlanScreen({ initialPlan, patient, patientId, onBack, onOpenPlan }) {
             patientId={patientId}
             onChange={setForm}
             onSaved={handleSaved}
-            onCancel={cancelEditing}
+            onCancel={() => confirmDiscard(() => setForm(null))}
           />
         ) : (
           <PlanView plan={plan} findings={findings} />
@@ -345,27 +315,35 @@ function PlanScreen({ initialPlan, patient, patientId, onBack, onOpenPlan }) {
   );
 }
 
+function TextBlock({ label, text }) {
+  return (
+    <div className="flex min-w-0 flex-col gap-1">
+      <h3 className="text-xs text-muted">{label}</h3>
+      <p className={TEXT}>{text}</p>
+    </div>
+  );
+}
+
 // El borrador en lectura (T39).
 function PlanView({ plan, findings }) {
   const recommendations = recommendationSections(plan);
   return (
     <>
-      {planTextSections(plan).map((section) => (
-        <SectionCard key={section.name} title={section.label}>
-          <p className={TEXT}>{section.text || 'Sin dato'}</p>
-        </SectionCard>
-      ))}
+      <SectionCard compact title="Presentación">
+        <div className={TEXTS_GRID}>
+          {planTextSections(plan).map((section) => (
+            <TextBlock key={section.name} label={section.label} text={section.text || 'Sin dato'} />
+          ))}
+        </div>
+      </SectionCard>
 
-      <SectionCard title="Recomendaciones">
+      <SectionCard compact title="Recomendaciones">
         {recommendations.length === 0 ? (
           <p className="text-sm text-muted">Sin recomendaciones</p>
         ) : (
-          <div className="flex flex-col gap-4">
+          <div className={TEXTS_GRID}>
             {recommendations.map((section) => (
-              <div key={section.name} className="flex min-w-0 flex-col gap-1">
-                <h3 className="text-xs text-muted">{section.label}</h3>
-                <p className={TEXT}>{section.text}</p>
-              </div>
+              <TextBlock key={section.name} label={section.label} text={section.text} />
             ))}
           </div>
         )}
@@ -425,13 +403,13 @@ function PlanEditor({ plan, form, findings, hasChanges, patientId, onChange, onS
   }
 
   return (
-    <form className="flex flex-col gap-5" onSubmit={handleSubmit} noValidate>
-      <SectionCard title="Textos de la propuesta">
-        <div className="flex flex-col gap-5">{TEXT_SECTIONS.map(textField)}</div>
+    <form className="flex flex-col gap-4" onSubmit={handleSubmit} noValidate>
+      <SectionCard compact title="Presentación">
+        <div className={TEXTS_GRID}>{TEXT_SECTIONS.map(textField)}</div>
       </SectionCard>
 
-      <SectionCard title="Recomendaciones">
-        <div className="flex flex-col gap-5">{editableRecommendationSections(plan).map(textField)}</div>
+      <SectionCard compact title="Recomendaciones">
+        <div className={TEXTS_GRID}>{editableRecommendationSections(plan).map(textField)}</div>
       </SectionCard>
 
       {fieldErrors.citationIds && (

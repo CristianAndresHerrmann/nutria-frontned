@@ -1,5 +1,6 @@
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import {
+  formatDateTime,
   completeDateValueError,
   dateTextToValue,
   dateValueError,
@@ -149,6 +150,14 @@ describe('isoToDisplay / formatDate', () => {
   it('formatea el ISO de la API sin correr el día', () => {
     expect(formatDate('1992-03-14T00:00:00.000Z')).toBe('14/03/1992');
     expect(formatDate(null)).toBe('Sin dato');
+  });
+});
+
+describe('formatDateTime', () => {
+  it('muestra DD/MM/AAAA, HH:MM en hora local, con ceros y en 24 horas', () => {
+    expect(formatDateTime(new Date(2026, 11, 9, 14, 5).toISOString())).toBe('09/12/2026, 14:05');
+    expect(formatDateTime(new Date(2026, 0, 3, 0, 7).toISOString())).toBe('03/01/2026, 00:07');
+    expect(formatDateTime(null)).toBe('Sin dato');
   });
 });
 

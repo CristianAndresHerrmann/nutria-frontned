@@ -14,7 +14,7 @@ function CatalogLayout() {
   return (
     <div>
       <div className="mb-6">
-        <h1 className="text-[28px] font-bold text-ink">Catálogos</h1>
+        <h1 className="text-title font-bold text-ink">Catálogos</h1>
         <p className="mt-2 text-sm text-muted">
           Contenido común y propio. Lo que agregás queda en tu catálogo privado.
         </p>

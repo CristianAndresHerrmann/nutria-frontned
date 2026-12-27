@@ -98,9 +98,13 @@ export function localDateToIso(date) {
   return `${year}-${month}-${day}`;
 }
 
+// Fecha y hora locales: DD/MM/AAAA, HH:MM. La fecha, igual que en isoToDisplay.
 export function formatDateTime(isoString) {
   if (!isoString) return 'Sin dato';
-  return new Date(isoString).toLocaleString('es-AR', { dateStyle: 'short', timeStyle: 'short' });
+  const date = new Date(isoString);
+  const hours = String(date.getHours()).padStart(2, '0');
+  const minutes = String(date.getMinutes()).padStart(2, '0');
+  return `${isoToDisplay(localDateToIso(date))}, ${hours}:${minutes}`;
 }
 
 // Fecha de hoy en hora local como AAAA-MM-DD, para el `max` de una fecha que no

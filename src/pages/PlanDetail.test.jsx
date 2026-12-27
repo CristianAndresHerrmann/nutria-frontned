@@ -10,6 +10,7 @@ import { downloadFile } from '../utils/download';
 import { listFoodGroups } from '../api/catalogs';
 import { listRecipes } from '../api/recipes';
 import { ApiError } from '../api/client';
+import { answer, questions, stubDialog } from '../test/confirmDialog';
 
 vi.mock('../api/patients', () => ({ getPatient: vi.fn() }));
 vi.mock('../api/patientPlans', () => ({ getPlan: vi.fn(), updatePlan: vi.fn(), approvePlan: vi.fn(), copyPlan: vi.fn(), exportPlan: vi.fn() }));
@@ -150,6 +151,7 @@ function savedPlan(items, findings = []) {
 beforeEach(() => {
   vi.resetAllMocks();
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
+  vi.stubGlobal('scrollTo', vi.fn());
   getPlan.mockResolvedValue(plan);
   getPatient.mockResolvedValue(patient());
   container = document.createElement('div');
@@ -232,6 +234,81 @@ describe('vista de la propuesta (T39)', () => {
     expectAboveOptions();
   });
 
+  it('el resumen dice dónde está cada hallazgo y lleva a su opción, en lectura y en edición (T100)', async () => {
+    const places = () => [...container.querySelectorAll('ul[aria-label$="dónde está"]')].map((el) => [el.getAttribute('aria-label'), el.textContent]);
+    const expected = [['Bloqueante: dónde está', 'Desayuno, opción 1'], ['Advertencia: dónde está', 'Desayuno, opción 1']];
+
+    await render();
+    expect(places()).toEqual(expected);
+    await click('Desayuno, opción 1');
+    expect(document.activeElement).toBe(container.querySelector('article'));
+
+    await click('Editar propuesta');
+    expect(places()).toEqual(expected);
+    await click('Desayuno, opción 1');
+    expect(document.activeElement).toBe(container.querySelector('article'));
+    // Al salir deja de ser enfocable: un clic en la opción no la marca.
+    await act(async () => document.activeElement.blur());
+    expect(container.querySelector('article').hasAttribute('tabindex')).toBe(false);
+  });
+
+  it('un bloqueo sigue en el resumen al quitar su opción sin guardar (T100)', async () => {
+    vi.stubGlobal('confirm', vi.fn(() => true));
+    await renderEditing();
+    await click('Quitar opción');
+
+    expect(container.querySelector('ul[aria-label="Bloqueante: dónde está"]').textContent).toBe('Desayuno, opción quitada');
+    expect(hasButton('Desayuno, opción 1')).toBe(false);
+    expect(container.textContent).toContain('1 bloqueante');
+  });
+
+  it('los accesos llevan a cada comida, y los textos siguen antes (T100)', async () => {
+    getPlan.mockResolvedValue({ ...plan, meals: [...plan.meals, { id: 'm2', planId: 'plan-1', mealType: 'dinner', instructions: null, options: [] }] });
+    await render();
+
+    const nav = container.querySelector('nav[aria-label="Ir a una comida"]');
+    expect([...nav.querySelectorAll('button')].map((el) => el.textContent)).toEqual(['Desayuno', 'Cena']);
+    await click('Cena');
+    expect(document.activeElement.querySelector('h2').textContent).toBe('Cena');
+    expect([...container.querySelectorAll('h2')].map((el) => el.textContent)).toEqual([
+      'Hallazgos', 'Presentación', 'Recomendaciones', 'Desayuno', 'Cena',
+    ]);
+  });
+
+  it('cada hallazgo se lee completo una sola vez y sin nada plegado; el que no apunta a una comida, en el resumen (T100)', async () => {
+    const general = { id: 'f4', planId: 'plan-1', mealId: null, optionId: null, optionItemId: null, type: 'other', severity: 'warning', message: 'Aviso general ficticio' };
+    const findings = [...plan.findings, general];
+    getPlan.mockResolvedValue({ ...plan, findings });
+    const expectVisible = () => {
+      expect(container.querySelector('details, [hidden]')).toBeNull();
+      for (const { message } of findings) {
+        expect([...container.querySelectorAll('span')].filter((el) => el.textContent === message), message).toHaveLength(1);
+      }
+      expect(closest('Aviso general ficticio', 'section').querySelector('h2').textContent).toBe('Hallazgos');
+      expect(container.textContent).toContain('2 advertencias');
+    };
+
+    await render();
+    expectVisible();
+    await click('Editar propuesta');
+    expectVisible();
+  });
+
+  it('explica cómo resolver un bloqueo solo si hay bloqueos; las advertencias siguen a la vista (T104)', async () => {
+    const hint = 'Para resolver un bloqueo, corregí la propuesta';
+    await render();
+    expect(container.textContent).toContain(hint);
+
+    await act(async () => root.unmount());
+    router.dispose();
+    root = createRoot(container);
+    getPlan.mockResolvedValue({ ...plan, findings: plan.findings.filter(({ severity }) => severity === 'warning') });
+    await render();
+    expect(container.textContent).not.toContain(hint);
+    expect(container.textContent).toContain('1 advertencia');
+    expect(container.textContent).toContain('falta proteína');
+  });
+
   it('muestra el aviso de datos clínicos faltantes solo cuando corresponde (RF-45)', async () => {
     await render();
     expect(container.textContent).not.toContain('No hay patologías');
@@ -252,7 +329,7 @@ describe('vista de la propuesta (T39)', () => {
     const back = [...container.querySelectorAll('button')].find((node) => node.textContent === 'Volver a la ficha');
     await act(async () => back.click());
     expect(router.state.location.pathname).toBe('/pacientes/A');
-    expect(router.state.location.state).toEqual({ tab: 'Planes' });
+    expect(router.state.location.search).toBe('?tab=planes');
   });
 
   it('volver a la ficha desde la lectura no pide confirmación', async () => {
@@ -322,6 +399,8 @@ describe('edición del borrador (T40)', () => {
       citationIds: [],
     });
     expect(container.querySelector('[role="status"]').textContent).toBe('Cambios guardados.');
+    // El aviso y "Aprobar" están arriba; se guarda desde el pie (T104).
+    expect(window.scrollTo).toHaveBeenCalledWith({ top: 0 });
     expect(container.textContent).not.toContain('Hay cambios sin guardar');
     expect(container.textContent).toContain('0 bloqueantes');
     expect(container.querySelectorAll('input, textarea, select')).toHaveLength(0);
@@ -330,28 +409,27 @@ describe('edición del borrador (T40)', () => {
   });
 
   it('cancelar descarta los cambios y vuelve a la lectura, con confirmación si hay cambios', async () => {
-    const confirm = vi.fn(() => false);
-    vi.stubGlobal('confirm', confirm);
+    stubDialog();
     await renderEditing();
 
     await type(field('Objetivos'), 'Otros objetivos');
     await click('Cancelar');
-    expect(confirm).toHaveBeenCalledWith('Hay cambios sin guardar. ¿Descartarlos?');
+    expect(questions()).toEqual(['Hay cambios sin guardar. ¿Descartarlos?']);
+    await answer('Seguir editando');
     expect(field('Objetivos').value).toBe('Otros objetivos');
 
-    confirm.mockReturnValue(true);
     await click('Cancelar');
+    await answer('Descartar');
     expect(container.querySelectorAll('input, textarea, select')).toHaveLength(0);
     expect(container.textContent).toContain('[Propuesta simulada] Objetivos');
     expect(container.textContent).not.toContain('Otros objetivos');
     expect(updatePlan).not.toHaveBeenCalled();
 
     // Sin cambios, cancelar no pregunta y la edición vuelve a empezar del guardado.
-    confirm.mockClear();
     await click('Editar propuesta');
     expect(field('Objetivos').value).toBe('[Propuesta simulada] Objetivos');
     await click('Cancelar');
-    expect(confirm).not.toHaveBeenCalled();
+    expect(questions()).toEqual([]);
     expect(hasButton('Editar propuesta')).toBe(true);
   });
 
@@ -450,17 +528,40 @@ describe('edición del borrador (T40)', () => {
   });
 
   it('volver a la ficha con cambios sin guardar pide confirmación', async () => {
-    const confirm = vi.fn(() => false);
-    vi.stubGlobal('confirm', confirm);
+    stubDialog();
     await renderEditing();
 
     await type(field('Objetivos'), 'Otros objetivos');
     await click('Volver a la ficha');
-    expect(confirm).toHaveBeenCalledWith('Hay cambios sin guardar. ¿Salir igual?');
+    expect(questions()).toEqual(['Hay cambios sin guardar. ¿Salir igual?']);
+    await answer('Seguir editando');
     expect(router.state.location.pathname).toBe('/pacientes/A/planes/plan-1');
 
-    confirm.mockReturnValue(true);
     await click('Volver a la ficha');
+    await answer('Salir');
+    expect(router.state.location.pathname).toBe('/pacientes/A');
+  });
+
+  it('salir por el menú o con "atrás" pide confirmación con cambios, y no después de guardar (T106)', async () => {
+    stubDialog();
+    updatePlan.mockResolvedValue({ ...savedPlan(plan.meals[0].options[0].items), objectives: 'Otros objetivos' });
+    await render();
+    await act(async () => router.navigate('/pacientes/A'));
+    await act(async () => router.navigate('/pacientes/A/planes/plan-1'));
+    await click('Editar propuesta');
+
+    await type(field('Objetivos'), 'Otros objetivos');
+    for (const to of ['/pacientes/A', -1]) {
+      await act(async () => router.navigate(to));
+      expect(questions()).toEqual(['Hay cambios sin guardar. ¿Salir igual?']);
+      await answer('Seguir editando');
+      expect(router.state.location.pathname).toBe('/pacientes/A/planes/plan-1');
+      expect(field('Objetivos').value).toBe('Otros objetivos');
+    }
+
+    await save();
+    await act(async () => router.navigate(-1));
+    expect(questions()).toEqual([]);
     expect(router.state.location.pathname).toBe('/pacientes/A');
   });
 });

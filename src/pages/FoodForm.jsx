@@ -4,6 +4,7 @@ import { createFood, listFoodGroups } from '../api/catalogs';
 import { flattenTree } from '../utils/foodGroupTree';
 import { EMPTY_FOOD_FORM, PRIVATE_FOOD_NOTICE, formToPayload } from './foodFormMapping';
 import { useFormErrors } from '../hooks/useFormErrors';
+import { useUnsavedChanges } from '../hooks/useUnsavedChanges';
 import SectionCard from '../components/SectionCard';
 import FoodFields from '../components/FoodFields';
 import FormError from '../components/FormError';
@@ -24,6 +25,8 @@ function FoodForm() {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [loadError, setLoadError] = useState('');
   const { fieldErrors, formError, reset, showError } = useFormErrors();
+  const hasChanges = JSON.stringify(formToPayload(form)) !== JSON.stringify(formToPayload(EMPTY_FOOD_FORM));
+  const { unsavedDialog, allowLeave } = useUnsavedChanges(hasChanges);
 
   useEffect(() => {
     let cancelled = false;
@@ -57,6 +60,7 @@ function FoodForm() {
 
     try {
       await createFood(formToPayload(form));
+      allowLeave();
       navigate(LIST_PATH, { replace: true });
     } catch (err) {
       showError(err);
@@ -72,7 +76,7 @@ function FoodForm() {
   // Sin grupos no se puede elegir dónde va el alimento.
   if (loadError) {
     return (
-      <div className="max-w-3xl">
+      <div className="mx-auto max-w-3xl">
         <p className="mb-4 text-sm text-danger" role="alert">
           {loadError}
         </p>
@@ -84,7 +88,7 @@ function FoodForm() {
   }
 
   return (
-    <div className="max-w-3xl">
+    <div className="mx-auto max-w-3xl">
       <BackButton onClick={() => navigate(LIST_PATH)}>Volver</BackButton>
 
       <div className="mb-6 flex flex-col items-start justify-between gap-4 sm:flex-row sm:items-end">
@@ -112,6 +116,8 @@ function FoodForm() {
           </Button>
         </div>
       </form>
+
+      {unsavedDialog}
     </div>
   );
 }

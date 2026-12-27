@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { useFormErrors } from '../hooks/useFormErrors';
+import { useUnsavedChanges } from '../hooks/useUnsavedChanges';
 import FormField, { inputClass, textareaClass } from './FormField';
 import FormError from './FormError';
 import Button from './Button';
@@ -13,6 +14,7 @@ function CatalogEntryForm({ title, initialForm, submitLabel, onSubmit, onCancel,
   const [form, setForm] = useState(initialForm);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const { fieldErrors, formError, reset, showError } = useFormErrors();
+  const { unsavedDialog, confirmDiscard } = useUnsavedChanges(JSON.stringify(form) !== JSON.stringify(initialForm));
 
   function updateField(field, value) {
     setForm((current) => ({ ...current, [field]: value }));
@@ -59,13 +61,15 @@ function CatalogEntryForm({ title, initialForm, submitLabel, onSubmit, onCancel,
       <FormError message={formError} />
 
       <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:justify-end xl:flex-nowrap">
-        <Button variant="secondary" onClick={onCancel} disabled={isSubmitting}>
+        <Button variant="secondary" onClick={() => confirmDiscard(onCancel)} disabled={isSubmitting}>
           Cancelar
         </Button>
         <Button type="submit" disabled={isSubmitting}>
           {isSubmitting ? 'Guardando...' : submitLabel}
         </Button>
       </div>
+
+      {unsavedDialog}
     </form>
   );
 }

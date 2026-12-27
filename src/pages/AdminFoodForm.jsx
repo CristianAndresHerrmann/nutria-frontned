@@ -4,6 +4,7 @@ import { createCommonFood, getAdminFood, listAdminFoodGroups, updateAdminFood } 
 import { flattenTree } from '../utils/foodGroupTree';
 import { EMPTY_FOOD_FORM, foodToForm, formToPayload } from './foodFormMapping';
 import { useFormErrors } from '../hooks/useFormErrors';
+import { useUnsavedChanges } from '../hooks/useUnsavedChanges';
 import SectionCard from '../components/SectionCard';
 import FoodFields from '../components/FoodFields';
 import FormError from '../components/FormError';
@@ -23,12 +24,15 @@ function AdminFoodForm() {
   const navigate = useNavigate();
 
   const [form, setForm] = useState(EMPTY_FOOD_FORM);
+  const [saved, setSaved] = useState(EMPTY_FOOD_FORM);
   const [food, setFood] = useState(null);
   const [groups, setGroups] = useState([]);
   const [isLoading, setIsLoading] = useState(true);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [loadError, setLoadError] = useState('');
   const { fieldErrors, formError, reset, showError } = useFormErrors();
+  const hasChanges = !loadError && JSON.stringify(formToPayload(form)) !== JSON.stringify(formToPayload(saved));
+  const { unsavedDialog, allowLeave } = useUnsavedChanges(hasChanges);
 
   useEffect(() => {
     let cancelled = false;
@@ -39,7 +43,9 @@ function AdminFoodForm() {
         setGroups(groupData);
         if (foodData) {
           setFood(foodData);
-          setForm(foodToForm(foodData));
+          const loaded = foodToForm(foodData);
+          setForm(loaded);
+          setSaved(loaded);
         }
       })
       .catch((err) => {
@@ -69,6 +75,7 @@ function AdminFoodForm() {
       const payload = formToPayload(form);
       if (isEdit) await updateAdminFood(id, payload);
       else await createCommonFood(payload);
+      allowLeave();
       navigate(LIST_PATH, { replace: true });
     } catch (err) {
       showError(err);
@@ -83,7 +90,7 @@ function AdminFoodForm() {
 
   if (loadError) {
     return (
-      <div className="max-w-3xl">
+      <div className="mx-auto max-w-3xl">
         <p className="mb-4 text-sm text-danger" role="alert">
           {loadError}
         </p>
@@ -95,7 +102,7 @@ function AdminFoodForm() {
   }
 
   return (
-    <div className="max-w-3xl">
+    <div className="mx-auto max-w-3xl">
       <BackButton onClick={() => navigate(LIST_PATH)}>Volver</BackButton>
 
       <div className="mb-6 flex flex-col items-start justify-between gap-4 sm:flex-row sm:items-end">
@@ -131,6 +138,8 @@ function AdminFoodForm() {
           </Button>
         </div>
       </form>
+
+      {unsavedDialog}
     </div>
   );
 }

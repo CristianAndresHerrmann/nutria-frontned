@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react';
-import { useNavigate, useParams } from 'react-router-dom';
+import { useLocation, useNavigate, useParams } from 'react-router-dom';
 import { createPatient, getPatient, updatePatient } from '../api/patients';
 import { completeDateValueError, dateValueError, isMinorFromDateInput, todayInputValue } from '../utils/date';
 import { useFormErrors } from '../hooks/useFormErrors';
+import { useUnsavedChanges } from '../hooks/useUnsavedChanges';
 import {
   EMPTY_FORM,
   GOAL_CATEGORY_LABELS,
@@ -29,12 +30,20 @@ function PatientForm() {
   const { id } = useParams();
   const isEditMode = Boolean(id);
   const navigate = useNavigate();
+  const location = useLocation();
+  // Al editar se vuelve a la ficha, en la pestaña de la que se partió (?tab=); un
+  // alta vuelve al listado.
+  const goBack = () =>
+    isEditMode ? navigate(`/pacientes/${id}${location.search}`, { replace: true }) : navigate('/pacientes');
 
   const [form, setForm] = useState(EMPTY_FORM);
+  const [saved, setSaved] = useState(EMPTY_FORM);
   const [isLoading, setIsLoading] = useState(isEditMode);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [loadError, setLoadError] = useState('');
   const { fieldErrors, formError, reset, clearField, showFieldErrors, showError } = useFormErrors();
+  const hasChanges = !loadError && JSON.stringify(formToPayload(form)) !== JSON.stringify(formToPayload(saved));
+  const { unsavedDialog, allowLeave } = useUnsavedChanges(hasChanges);
 
   useEffect(() => {
     if (!isEditMode) return undefined;
@@ -43,7 +52,10 @@ function PatientForm() {
 
     getPatient(id)
       .then((patient) => {
-        if (!cancelled) setForm(patientToForm(patient));
+        if (cancelled) return;
+        const loaded = patientToForm(patient);
+        setForm(loaded);
+        setSaved(loaded);
       })
       .catch((err) => {
         if (!cancelled) setLoadError(err.message);
@@ -111,6 +123,7 @@ function PatientForm() {
     try {
       const payload = formToPayload(form);
       const patient = isEditMode ? await updatePatient(id, payload) : await createPatient(payload);
+      allowLeave();
       navigate(`/pacientes/${patient.id}`, { replace: true });
     } catch (err) {
       showError(err);
@@ -127,11 +140,11 @@ function PatientForm() {
   // posibilidad de guardar, para no pisar datos con un objeto vacío.
   if (loadError) {
     return (
-      <div className="max-w-4xl">
+      <div className="mx-auto max-w-4xl">
         <p className="mb-4 text-sm text-danger" role="alert">
           {loadError}
         </p>
-        <Button variant="secondary" onClick={() => navigate('/pacientes')}>
+        <Button variant="secondary" onClick={goBack}>
           Volver
         </Button>
       </div>
@@ -139,8 +152,8 @@ function PatientForm() {
   }
 
   return (
-    <div className="max-w-4xl">
-      <BackButton onClick={() => navigate('/pacientes')}>Volver</BackButton>
+    <div className="mx-auto max-w-4xl">
+      <BackButton onClick={goBack}>Volver</BackButton>
 
       <div className="mb-6 flex flex-col items-start justify-between gap-4 sm:flex-row sm:items-end">
         <div className="min-w-0">
@@ -380,7 +393,7 @@ function PatientForm() {
         <FormError message={formError} />
 
         <div className="flex flex-col gap-3 border-t border-line pt-3 sm:flex-row sm:justify-end">
-          <Button variant="secondary" onClick={() => navigate('/pacientes')}>
+          <Button variant="secondary" onClick={goBack}>
             Cancelar
           </Button>
           <Button type="submit" disabled={isSubmitting}>
@@ -389,6 +402,8 @@ function PatientForm() {
           </Button>
         </div>
       </form>
+
+      {unsavedDialog}
     </div>
   );
 }

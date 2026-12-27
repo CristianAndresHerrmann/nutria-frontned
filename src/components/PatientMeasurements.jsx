@@ -3,6 +3,7 @@ import { formatBmi, formatMeasurementValue, measurementLabel, splitMeasurements 
 import { formatDate } from '../utils/date';
 import { usePatientData } from '../hooks/usePatientData';
 import SectionCard from './SectionCard';
+import Button from './Button';
 
 const TH = 'px-4 py-3 text-left text-xs font-bold tracking-[0.3px] text-muted uppercase';
 const TD = 'px-4 py-3 text-body-sm text-ink';
@@ -46,9 +47,9 @@ function MeasurementTable({ measurements, withBmi = false, emptyMessage }) {
 // Pestaña Mediciones de la ficha (T20; RF-11, RF-12): histórico de solo
 // lectura, con antropometría y laboratorio separados. El orden (de la más
 // reciente a la más antigua) y el IMC los da el backend. Las mediciones se
-// cargan desde el formulario de consulta. Gráficos y variación entre consultas
+// cargan desde el formulario de consulta: el aviso lleva a esa pestaña (T104). Gráficos y variación entre consultas
 // son del Incremento 5.
-function PatientMeasurements({ patientId }) {
+function PatientMeasurements({ patientId, onOpenConsultations }) {
   const { data: measurements, error } = usePatientData(patientId, listMeasurements);
 
   if (error) {
@@ -73,6 +74,12 @@ function PatientMeasurements({ patientId }) {
 
   return (
     <div className="flex flex-col gap-5">
+      <div className="flex min-w-0 flex-col items-start gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <p className="min-w-0 text-sm text-muted">Las mediciones se cargan desde una consulta.</p>
+        <Button variant="secondary" onClick={onOpenConsultations}>
+          Ir a Consultas
+        </Button>
+      </div>
       <SectionCard title="Antropometría" subtitle="Peso, talla, pliegues y circunferencias. El IMC se calcula con la talla más reciente a la fecha del peso.">
         <MeasurementTable measurements={anthropometry} withBmi emptyMessage="Sin mediciones registradas" />
       </SectionCard>

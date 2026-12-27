@@ -3,6 +3,7 @@ import { listFoodGroups, listFoods, listPathologies } from '../api/catalogs';
 import { flattenTree, indent } from '../utils/foodGroupTree';
 import { CONDITION_TYPES, EMPTY_CONDITION_FORM, conditionToForm, formToConditionPayload } from '../pages/patientConditions';
 import { useFormErrors } from '../hooks/useFormErrors';
+import { useUnsavedChanges } from '../hooks/useUnsavedChanges';
 import FormField, { inputClass, textareaClass } from './FormField';
 import FormError from './FormError';
 import Button from './Button';
@@ -16,7 +17,8 @@ const TARGET_OPTION = 'flex items-center gap-2 text-sm font-normal text-ink';
 // alta. `onSubmit(payload)` guarda; si falla con un ApiError, los errores se
 // muestran en su campo.
 function ConditionForm({ condition, onSubmit, onCancel }) {
-  const [form, setForm] = useState(() => (condition ? conditionToForm(condition) : EMPTY_CONDITION_FORM));
+  const [initialForm] = useState(() => (condition ? conditionToForm(condition) : EMPTY_CONDITION_FORM));
+  const [form, setForm] = useState(initialForm);
   const [pathologies, setPathologies] = useState([]);
   const [groups, setGroups] = useState([]);
   const [search, setSearch] = useState('');
@@ -26,6 +28,8 @@ function ConditionForm({ condition, onSubmit, onCancel }) {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [loadError, setLoadError] = useState('');
   const { fieldErrors, formError, reset, showError } = useFormErrors();
+  const hasChanges = JSON.stringify(formToConditionPayload(form)) !== JSON.stringify(formToConditionPayload(initialForm));
+  const { unsavedDialog, confirmDiscard } = useUnsavedChanges(hasChanges);
 
   useEffect(() => {
     let cancelled = false;
@@ -266,13 +270,15 @@ function ConditionForm({ condition, onSubmit, onCancel }) {
       <FormError message={formError} />
 
       <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:justify-end xl:flex-nowrap">
-        <Button variant="secondary" onClick={onCancel} disabled={isSubmitting}>
+        <Button variant="secondary" onClick={() => confirmDiscard(onCancel)} disabled={isSubmitting}>
           Cancelar
         </Button>
         <Button type="submit" disabled={isSubmitting}>
           {isSubmitting ? 'Guardando...' : 'Guardar condición'}
         </Button>
       </div>
+
+      {unsavedDialog}
     </form>
   );
 }

@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { mealTypeLabel } from '../utils/recipeLabels';
-import { itemDisplay } from '../pages/patientPlans';
+import { itemDisplay, mealPlaceId, optionPlaceId } from '../pages/patientPlans';
 import {
   MAX_ITEMS,
   MAX_OPTIONS,
@@ -30,9 +30,7 @@ function ItemRow({ item, findings, picker, onReplace, onRemove }) {
   const unrecognized = item.type === 'unrecognized';
   return (
     <li
-      className={`flex min-w-0 flex-col gap-2 rounded-xl border px-3.5 py-2.5 ${
-        unrecognized ? 'border-danger bg-danger-bg' : 'border-line'
-      }`}
+      className={`flex min-w-0 flex-col gap-1 py-1.5 ${unrecognized ? 'border-l-4 border-danger bg-danger-bg px-3' : ''}`}
     >
       <div className="flex min-w-0 flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
         <div className="flex min-w-0 flex-wrap items-center gap-2">
@@ -101,7 +99,7 @@ function PlanMealFields({ meal, findings, patientId, planId, onChange }) {
   }
 
   return (
-    <SectionCard title={label}>
+    <SectionCard compact id={mealPlaceId(mealType)} title={label}>
       <div className="flex flex-col gap-4">
         <FormField label="Indicación de la comida">
           <input
@@ -117,63 +115,71 @@ function PlanMealFields({ meal, findings, patientId, planId, onChange }) {
 
         {meal.options.length === 0 && <p className="text-sm text-muted">Sin opciones</p>}
 
-        {meal.options.map((option, index) => {
-          const position = index + 1;
-          return (
-            <article key={option.key} className="flex min-w-0 flex-col gap-3 rounded-xl border border-line p-4">
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <h3 className="text-sm font-semibold text-ink">Opción {position}</h3>
-                <button type="button" className={LINK_BUTTON} onClick={() => confirmRemoveOption(option, position)}>
-                  Quitar opción
-                </button>
-              </div>
+        {meal.options.length > 0 && (
+          <div className="grid gap-x-8 gap-y-6 xl:grid-cols-2">
+            {meal.options.map((option, index) => {
+              const position = index + 1;
+              return (
+                <article
+                  key={option.key}
+                  id={option.id ? optionPlaceId(option.id) : undefined}
+                  className="flex min-w-0 scroll-mt-16 flex-col gap-2 focus:outline-2 focus:outline-offset-4 focus:outline-primary"
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <h3 className="text-sm font-semibold text-ink">Opción {position}</h3>
+                    <button type="button" className={LINK_BUTTON} onClick={() => confirmRemoveOption(option, position)}>
+                      Quitar opción
+                    </button>
+                  </div>
 
-              <FormField label="Descripción de la opción">
-                <input
-                  type="text"
-                  className={inputClass}
-                  value={option.description}
-                  maxLength={SHORT_TEXT_MAX_LENGTH}
-                  onChange={(event) =>
-                    onChange((form) => setOptionDescription(form, mealType, option.key, event.target.value))
-                  }
-                />
-              </FormField>
-
-              {option.items.length === 0 ? (
-                <p className="text-sm text-muted">Sin ítems</p>
-              ) : (
-                <ul className="flex flex-col gap-2">
-                  {option.items.map((item) => (
-                    <ItemRow
-                      key={item.key}
-                      item={item}
-                      findings={findings.byItem.get(item.id)}
-                      picker={pickerFor(option.key, item.key, `Reemplazar ${itemDisplay(item).text}`)}
-                      onReplace={() => setPicking({ optionKey: option.key, itemKey: item.key })}
-                      onRemove={() => onChange((form) => removeItem(form, mealType, option.key, item.key))}
+                  <FormField label="Descripción de la opción">
+                    <input
+                      type="text"
+                      className={inputClass}
+                      value={option.description}
+                      maxLength={SHORT_TEXT_MAX_LENGTH}
+                      onChange={(event) =>
+                        onChange((form) => setOptionDescription(form, mealType, option.key, event.target.value))
+                      }
                     />
-                  ))}
-                </ul>
-              )}
+                  </FormField>
 
-              {pickerFor(option.key, null, `Agregar ítem a la opción ${position}`) ?? (
-                <div>
-                  <button
-                    type="button"
-                    className={LINK_BUTTON}
-                    onClick={() => setPicking({ optionKey: option.key, itemKey: null })}
-                    disabled={option.items.length >= MAX_ITEMS}
-                  >
-                    Agregar ítem
-                  </button>
-                </div>
-              )}
+                  {option.items.length === 0 ? (
+                    <p className="text-sm text-muted">Sin ítems</p>
+                  ) : (
+                    <ul className="divide-y divide-line">
+                      {option.items.map((item) => (
+                        <ItemRow
+                          key={item.key}
+                          item={item}
+                          findings={findings.byItem.get(item.id)}
+                          picker={pickerFor(option.key, item.key, `Reemplazar ${itemDisplay(item).text}`)}
+                          onReplace={() => setPicking({ optionKey: option.key, itemKey: item.key })}
+                          onRemove={() => onChange((form) => removeItem(form, mealType, option.key, item.key))}
+                        />
+                      ))}
+                    </ul>
+                  )}
 
-              <FindingList findings={findings.byOption.get(option.id)} />
-            </article>
-          );
-        })}
+                  {pickerFor(option.key, null, `Agregar ítem a la opción ${position}`) ?? (
+                    <div>
+                      <button
+                        type="button"
+                        className={LINK_BUTTON}
+                        onClick={() => setPicking({ optionKey: option.key, itemKey: null })}
+                        disabled={option.items.length >= MAX_ITEMS}
+                      >
+                        Agregar ítem
+                      </button>
+                    </div>
+                  )}
+
+                  <FindingList findings={findings.byOption.get(option.id)} />
+                </article>
+              );
+            })}
+          </div>
+        )}
 
         <div className="flex flex-wrap gap-x-5 gap-y-2">
           <button

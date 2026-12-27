@@ -43,6 +43,11 @@
     color-scheme: light;
   }
 
+  /* Alto del header fijo: al recorrer con teclado, lo enfocado no queda debajo. */
+  html {
+    @apply scroll-pt-22;
+  }
+
   body {
     @apply min-h-screen bg-surface text-ink;
   }
