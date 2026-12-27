@@ -52,6 +52,7 @@ cp .env.example .env
 | `npm run build` | `vite build` | Build de producción en `dist/`. |
 | `npm run preview` | `vite preview` | Sirve el build de `dist/` para revisarlo. |
 | `npm run lint` | `oxlint` | Linter del repo. |
+| `npm run knip` | `knip --include …` | Archivos y dependencias sin uso o sin declarar. |
 | `npm test` | `vitest run` | Corre los tests una vez. La verificación que cuenta es dentro del contenedor: `npm run test:frontend` desde la carpeta raíz `nutria/`. |
 
 Las pruebas de componentes con efectos usan `// @vitest-environment jsdom` y
@@ -100,7 +101,7 @@ contenedor; `C` abrevia `docker compose -f nutria-backend/docker-compose.yml`):
 | Paso de la CI | En local |
 |---|---|
 | `npm ci` | Lo hace el build de la imagen (`npm run build -- frontend`). |
-| `npm run lint` | `C run --build --rm --no-deps frontend npm run lint` |
+| `npm run lint` y `npm run knip` | `npm run lint:frontend` |
 | `npm test` | `npm run test:frontend` |
 | `npm run build` | `C run --build --rm --no-deps frontend npm run build` |
 | `npm audit --audit-level=high` | `C run --build --rm --no-deps frontend npm audit --audit-level=high` |
@@ -126,7 +127,7 @@ operación de la VM: README de `nutria-backend`, sección "Staging".
 - React Router
 - Tailwind CSS v4
 - Vitest
-- oxlint
+- oxlint y knip
 
 ## Repositorios relacionados
 

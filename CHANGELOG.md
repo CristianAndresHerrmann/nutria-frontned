@@ -12,6 +12,8 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.0.0/) y 
 - Inicio con error ofrece "Reintentar", y una ficha con error, "Volver a pacientes" (T104).
 - La pestaña Mediciones indica que se cargan desde una consulta, con un botón a Consultas (T104).
 - **Origen de cada alimento en Alimentos** (T105; RNF-04). Cada alimento muestra "Propio" o "Común", como en Recetas y Recomendaciones. **Requiere** el backend con `own` en los alimentos.
+- **Archivos y dependencias sin uso en la CI** (T103; DA-74, RNF-13). `npm run knip` falla si encuentra un archivo que nadie importa, o una dependencia sin uso o sin declarar.
+- **Plantilla de PR** (T103), en `.github/pull_request_template.md`.
 
 ### Changed
 
@@ -37,6 +39,7 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.0.0/) y 
 - Los formularios y el detalle de receta, que tienen un ancho máximo, quedan centrados y no pegados al menú (T104).
 - Recetas dice "Dada de baja" en lugar de "No disponible", como el resto de los catálogos (T104).
 - Un solo formato para las fechas con hora, "09/12/2026, 14:05", y un solo tamaño para los títulos de las pantallas (T104).
+- **El lint falla ante un error de código** (T103; DA-74). Las reglas de `correctness` de oxlint eran avisos y la CI pasaba igual.
 
 ### Fixed
 
