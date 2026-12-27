@@ -6,6 +6,11 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.0.0/) y 
 
 ### Added
 
+- **Aviso antes de perder cambios sin guardar** (T106; RNF-04), en los formularios de paciente, consulta, condición, plan, alimento, receta y recomendación, y en los de alimentos, grupos y patologías del administrador.
+  - Pide confirmación al salir por botones, menú, pestañas o "atrás", y al recargar o cerrar la página. Es un diálogo de la aplicación (`ConfirmDialog`), salvo al recargar o cerrar, que solo admite el aviso del navegador. No pregunta sin cambios ni después de guardar.
+  - "Cancelar" también pregunta en consulta, condición, grupos y patologías.
+  - Cerrar sesión, o que venza, lleva al login sin preguntar: los cambios se pierden.
+  - Un solo mecanismo, `useUnsavedChanges`, que reemplaza al que tenía el editor del plan. Usa `useBlocker`, por lo que `App.jsx` pasa de `BrowserRouter` a `createBrowserRouter`, con las mismas rutas.
 - **La ficha recuerda la pestaña y los listados, la búsqueda** (T104; RNF-04).
   - La pestaña activa de la ficha va en la URL (`?tab=`). No se pierde al recargar, con "atrás" del navegador ni al volver a iniciar sesión.
   - Pacientes y Recetas conservan la búsqueda y los filtros al volver de una ficha o de una receta. Se borran al entrar desde el menú, al recargar y al cerrar sesión. No van a la URL, porque lo buscado puede ser el nombre de un paciente.

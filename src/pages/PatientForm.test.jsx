@@ -6,6 +6,7 @@ import { createMemoryRouter, RouterProvider } from 'react-router-dom';
 import PatientForm from './PatientForm';
 import { createPatient, getPatient, updatePatient } from '../api/patients';
 import { FIELDS_NOTICE } from '../hooks/useFormErrors';
+import { answer, questions, stubDialog } from '../test/confirmDialog';
 
 vi.mock('../api/patients', () => ({ createPatient: vi.fn(), getPatient: vi.fn(), updatePatient: vi.fn() }));
 
@@ -42,6 +43,7 @@ async function save() {
 
 beforeEach(async () => {
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
+  stubDialog();
   createPatient.mockResolvedValue({ id: 'A' });
   container = document.createElement('div');
   document.body.append(container);
@@ -71,12 +73,14 @@ describe('volver y cancelar (T104)', () => {
 
   it.each(['Volver', 'Cancelar'])('"%s" en un alta va al listado', async (text) => {
     await click(text);
+    await answer('Salir');
     expect(url()).toBe('/pacientes');
   });
 
   it.each(['Volver', 'Cancelar'])('"%s" al editar va a la ficha, en la pestaña de origen', async (text) => {
     getPatient.mockResolvedValue({ id: 'A', firstName: 'Paciente', lastName: 'Ficticio' });
     await act(async () => router.navigate('/pacientes/A/editar?tab=consultas'));
+    await answer('Salir');
     await click(text);
     expect(url()).toBe('/pacientes/A?tab=consultas');
     expect(updatePatient).not.toHaveBeenCalled();
@@ -85,8 +89,65 @@ describe('volver y cancelar (T104)', () => {
   it('si la ficha no carga, "Volver" también va a la ficha', async () => {
     getPatient.mockRejectedValue(new Error('Sin conexión'));
     await act(async () => router.navigate('/pacientes/A/editar'));
+    await answer('Salir');
     await click('Volver');
     expect(url()).toBe('/pacientes/A');
+  });
+});
+
+describe('cambios sin guardar (T106)', () => {
+  const LEAVE = 'Hay cambios sin guardar. ¿Salir igual?';
+  const click = (text) =>
+    act(async () => [...container.querySelectorAll('button')].find((el) => el.textContent === text).click());
+
+  async function edit() {
+    getPatient.mockResolvedValue({ id: 'A', firstName: 'Paciente', lastName: 'Ficticio', referenceWeight: null, goalCategories: [] });
+    await act(async () => router.navigate('/pacientes/A/editar'));
+    // El alta a medio escribir del beforeEach.
+    await answer('Salir');
+  }
+
+  it.each([
+    ['"Volver"', () => click('Volver')],
+    ['"Cancelar"', () => click('Cancelar')],
+    ['el menú', () => act(async () => router.navigate('/pacientes'))],
+    ['"atrás"', () => act(async () => router.navigate(-1))],
+  ])('editar con cambios y salir por %s pregunta, y seguir editando conserva lo escrito', async (_name, leave) => {
+    await edit();
+    await type(field('Nombre'), 'Otro nombre');
+    await leave();
+    expect(questions()).toEqual([LEAVE]);
+    await answer('Seguir editando');
+    expect(router.state.location.pathname).toBe('/pacientes/A/editar');
+    expect(field('Nombre').value).toBe('Otro nombre');
+
+    await leave();
+    await answer('Salir');
+    expect(router.state.location.pathname).not.toBe('/pacientes/A/editar');
+  });
+
+  it('sin cambios, o si se deshacen, no pregunta', async () => {
+    await edit();
+    await type(field('Nombre'), 'Otro nombre');
+    await type(field('Nombre'), 'Paciente');
+    await click('Volver');
+    expect(questions()).toEqual([]);
+    expect(router.state.location.pathname).toBe('/pacientes/A');
+  });
+
+  it('guardar no pregunta; si falla, los cambios siguen protegidos', async () => {
+    await edit();
+    await type(field('Nombre'), 'Otro nombre');
+    updatePatient.mockRejectedValueOnce(new Error('Sin conexión'));
+    await save();
+    await click('Volver');
+    expect(questions()).toEqual([LEAVE]);
+    await answer('Seguir editando');
+
+    updatePatient.mockResolvedValueOnce({ id: 'A' });
+    await save();
+    expect(questions()).toEqual([]);
+    expect(container.textContent).toBe('Ficha');
   });
 });
 

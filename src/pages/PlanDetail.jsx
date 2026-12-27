@@ -1,9 +1,10 @@
-import { useCallback, useEffect, useId, useMemo, useState } from 'react';
+import { useCallback, useId, useMemo, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { getPatient } from '../api/patients';
 import { copyPlan, getPlan, updatePlan } from '../api/patientPlans';
 import { usePatientData } from '../hooks/usePatientData';
 import { useFormErrors } from '../hooks/useFormErrors';
+import { useUnsavedChanges } from '../hooks/useUnsavedChanges';
 import { formatDateTime } from '../utils/date';
 import {
   TEXT_SECTIONS,
@@ -37,8 +38,6 @@ import RetrievalNotice from '../components/RetrievalNotice';
 const TEXT = 'text-sm whitespace-pre-line text-ink';
 // Los textos lado a lado, igual en lectura y en edición (T100).
 const TEXTS_GRID = 'grid gap-x-8 gap-y-4 lg:grid-cols-2 xl:grid-cols-3';
-const UNSAVED_MESSAGE = 'Hay cambios sin guardar. ¿Salir igual?';
-const DISCARD_MESSAGE = 'Hay cambios sin guardar. ¿Descartarlos?';
 
 function PlanDetail() {
   const { id, planId } = useParams();
@@ -113,31 +112,12 @@ function PlanScreen({ initialPlan, patient, patientId, onBack, onOpenPlan }) {
   const editing = form !== null;
   const hasChanges = editing && !sameContent(form, saved);
 
-  // Recargar o cerrar la pestaña con cambios pide confirmación al navegador.
-  useEffect(() => {
-    if (!hasChanges) return undefined;
-    function warn(event) {
-      event.preventDefault();
-      event.returnValue = '';
-    }
-    window.addEventListener('beforeunload', warn);
-    return () => window.removeEventListener('beforeunload', warn);
-  }, [hasChanges]);
-
-  function handleBack() {
-    if (hasChanges && !window.confirm(UNSAVED_MESSAGE)) return;
-    onBack();
-  }
+  const { unsavedDialog, confirmDiscard } = useUnsavedChanges(hasChanges);
 
   function startEditing() {
     setForm(saved);
     setNotice('');
     setActionError('');
-  }
-
-  function cancelEditing() {
-    if (hasChanges && !window.confirm(DISCARD_MESSAGE)) return;
-    setForm(null);
   }
 
   function handleSaved(updated) {
@@ -208,7 +188,7 @@ function PlanScreen({ initialPlan, patient, patientId, onBack, onOpenPlan }) {
 
   return (
     <div>
-      <BackButton onClick={handleBack}>Volver a la ficha</BackButton>
+      <BackButton onClick={onBack}>Volver a la ficha</BackButton>
 
       <div className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
         <div className="min-w-0 break-words">
@@ -289,6 +269,8 @@ function PlanScreen({ initialPlan, patient, patientId, onBack, onOpenPlan }) {
         </p>
       )}
 
+      {unsavedDialog}
+
       {approving && (
         <ApprovePlanDialog
           patientId={patientId}
@@ -323,7 +305,7 @@ function PlanScreen({ initialPlan, patient, patientId, onBack, onOpenPlan }) {
             patientId={patientId}
             onChange={setForm}
             onSaved={handleSaved}
-            onCancel={cancelEditing}
+            onCancel={() => confirmDiscard(() => setForm(null))}
           />
         ) : (
           <PlanView plan={plan} findings={findings} />

@@ -10,6 +10,7 @@ import { downloadFile } from '../utils/download';
 import { listFoodGroups } from '../api/catalogs';
 import { listRecipes } from '../api/recipes';
 import { ApiError } from '../api/client';
+import { answer, questions, stubDialog } from '../test/confirmDialog';
 
 vi.mock('../api/patients', () => ({ getPatient: vi.fn() }));
 vi.mock('../api/patientPlans', () => ({ getPlan: vi.fn(), updatePlan: vi.fn(), approvePlan: vi.fn(), copyPlan: vi.fn(), exportPlan: vi.fn() }));
@@ -408,28 +409,27 @@ describe('edición del borrador (T40)', () => {
   });
 
   it('cancelar descarta los cambios y vuelve a la lectura, con confirmación si hay cambios', async () => {
-    const confirm = vi.fn(() => false);
-    vi.stubGlobal('confirm', confirm);
+    stubDialog();
     await renderEditing();
 
     await type(field('Objetivos'), 'Otros objetivos');
     await click('Cancelar');
-    expect(confirm).toHaveBeenCalledWith('Hay cambios sin guardar. ¿Descartarlos?');
+    expect(questions()).toEqual(['Hay cambios sin guardar. ¿Descartarlos?']);
+    await answer('Seguir editando');
     expect(field('Objetivos').value).toBe('Otros objetivos');
 
-    confirm.mockReturnValue(true);
     await click('Cancelar');
+    await answer('Descartar');
     expect(container.querySelectorAll('input, textarea, select')).toHaveLength(0);
     expect(container.textContent).toContain('[Propuesta simulada] Objetivos');
     expect(container.textContent).not.toContain('Otros objetivos');
     expect(updatePlan).not.toHaveBeenCalled();
 
     // Sin cambios, cancelar no pregunta y la edición vuelve a empezar del guardado.
-    confirm.mockClear();
     await click('Editar propuesta');
     expect(field('Objetivos').value).toBe('[Propuesta simulada] Objetivos');
     await click('Cancelar');
-    expect(confirm).not.toHaveBeenCalled();
+    expect(questions()).toEqual([]);
     expect(hasButton('Editar propuesta')).toBe(true);
   });
 
@@ -528,17 +528,40 @@ describe('edición del borrador (T40)', () => {
   });
 
   it('volver a la ficha con cambios sin guardar pide confirmación', async () => {
-    const confirm = vi.fn(() => false);
-    vi.stubGlobal('confirm', confirm);
+    stubDialog();
     await renderEditing();
 
     await type(field('Objetivos'), 'Otros objetivos');
     await click('Volver a la ficha');
-    expect(confirm).toHaveBeenCalledWith('Hay cambios sin guardar. ¿Salir igual?');
+    expect(questions()).toEqual(['Hay cambios sin guardar. ¿Salir igual?']);
+    await answer('Seguir editando');
     expect(router.state.location.pathname).toBe('/pacientes/A/planes/plan-1');
 
-    confirm.mockReturnValue(true);
     await click('Volver a la ficha');
+    await answer('Salir');
+    expect(router.state.location.pathname).toBe('/pacientes/A');
+  });
+
+  it('salir por el menú o con "atrás" pide confirmación con cambios, y no después de guardar (T106)', async () => {
+    stubDialog();
+    updatePlan.mockResolvedValue({ ...savedPlan(plan.meals[0].options[0].items), objectives: 'Otros objetivos' });
+    await render();
+    await act(async () => router.navigate('/pacientes/A'));
+    await act(async () => router.navigate('/pacientes/A/planes/plan-1'));
+    await click('Editar propuesta');
+
+    await type(field('Objetivos'), 'Otros objetivos');
+    for (const to of ['/pacientes/A', -1]) {
+      await act(async () => router.navigate(to));
+      expect(questions()).toEqual(['Hay cambios sin guardar. ¿Salir igual?']);
+      await answer('Seguir editando');
+      expect(router.state.location.pathname).toBe('/pacientes/A/planes/plan-1');
+      expect(field('Objetivos').value).toBe('Otros objetivos');
+    }
+
+    await save();
+    await act(async () => router.navigate(-1));
+    expect(questions()).toEqual([]);
     expect(router.state.location.pathname).toBe('/pacientes/A');
   });
 });

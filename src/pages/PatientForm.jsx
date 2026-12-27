@@ -3,6 +3,7 @@ import { useLocation, useNavigate, useParams } from 'react-router-dom';
 import { createPatient, getPatient, updatePatient } from '../api/patients';
 import { completeDateValueError, dateValueError, isMinorFromDateInput, todayInputValue } from '../utils/date';
 import { useFormErrors } from '../hooks/useFormErrors';
+import { useUnsavedChanges } from '../hooks/useUnsavedChanges';
 import {
   EMPTY_FORM,
   GOAL_CATEGORY_LABELS,
@@ -36,10 +37,13 @@ function PatientForm() {
     isEditMode ? navigate(`/pacientes/${id}${location.search}`, { replace: true }) : navigate('/pacientes');
 
   const [form, setForm] = useState(EMPTY_FORM);
+  const [saved, setSaved] = useState(EMPTY_FORM);
   const [isLoading, setIsLoading] = useState(isEditMode);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [loadError, setLoadError] = useState('');
   const { fieldErrors, formError, reset, clearField, showFieldErrors, showError } = useFormErrors();
+  const hasChanges = !loadError && JSON.stringify(formToPayload(form)) !== JSON.stringify(formToPayload(saved));
+  const { unsavedDialog, allowLeave } = useUnsavedChanges(hasChanges);
 
   useEffect(() => {
     if (!isEditMode) return undefined;
@@ -48,7 +52,10 @@ function PatientForm() {
 
     getPatient(id)
       .then((patient) => {
-        if (!cancelled) setForm(patientToForm(patient));
+        if (cancelled) return;
+        const loaded = patientToForm(patient);
+        setForm(loaded);
+        setSaved(loaded);
       })
       .catch((err) => {
         if (!cancelled) setLoadError(err.message);
@@ -116,6 +123,7 @@ function PatientForm() {
     try {
       const payload = formToPayload(form);
       const patient = isEditMode ? await updatePatient(id, payload) : await createPatient(payload);
+      allowLeave();
       navigate(`/pacientes/${patient.id}`, { replace: true });
     } catch (err) {
       showError(err);
@@ -394,6 +402,8 @@ function PatientForm() {
           </Button>
         </div>
       </form>
+
+      {unsavedDialog}
     </div>
   );
 }
